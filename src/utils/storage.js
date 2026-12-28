@@ -1,43 +1,10 @@
-const STORAGE_KEY = 'study_lens_memory_bank_v1';
-
-export const SAMPLE_NOTES = [
-  {
-    id: 'note-1',
-    title: 'Spaced Repetition',
-    topic: 'Cognitive Science',
-    content: 'Spaced repetition is an evidence-based learning technique that incorporates increasing intervals of time between subsequent review of previously learned material to exploit the psychological spacing effect.',
-    isWeak: false,
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'note-2',
-    title: 'Active Recall',
-    topic: 'Study Methods',
-    content: 'Active recall is a principle of efficient learning that claims the need to actively stimulate memory during the learning process, such as testing yourself with flashcards rather than passively re-reading notes.',
-    isWeak: true,
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'note-3',
-    title: 'Pomodoro Technique',
-    topic: 'Productivity',
-    content: 'The Pomodoro Technique uses a timer to break work into intervals, traditionally 25 minutes in length, separated by short 5-minute breaks to maintain high focus and prevent mental fatigue.',
-    isWeak: false,
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'note-4',
-    title: 'Feynman Technique',
-    topic: 'Study Methods',
-    content: 'The Feynman Technique is a mental model for learning where you explain a concept in plain, simple language as if teaching a beginner, which quickly exposes gaps in your own understanding.',
-    isWeak: true,
-    createdAt: new Date().toISOString(),
-  },
-];
+const NOTES_KEY = 'study_lens_memory_bank_v2';
+const CHAT_KEY = 'study_lens_chat_v1';
+const PROGRESS_KEY = 'study_lens_progress_v1';
 
 export function loadNotes() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(NOTES_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
@@ -48,9 +15,50 @@ export function loadNotes() {
 
 export function saveNotes(notes) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
+    localStorage.setItem(NOTES_KEY, JSON.stringify(notes));
   } catch {
-    // Ignore storage quota errors gracefully
+    // Ignore quota errors
+  }
+}
+
+export function loadChatHistory() {
+  try {
+    const raw = localStorage.getItem(CHAT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveChatHistory(messages) {
+  try {
+    localStorage.setItem(CHAT_KEY, JSON.stringify(messages));
+  } catch {
+    // Ignore quota errors
+  }
+}
+
+export function loadProgress() {
+  try {
+    const raw = localStorage.getItem(PROGRESS_KEY);
+    if (!raw) return { completedTopics: [], unlockedDrills: {} };
+    const parsed = JSON.parse(raw);
+    return {
+      completedTopics: Array.isArray(parsed.completedTopics) ? parsed.completedTopics : [],
+      unlockedDrills: parsed.unlockedDrills || {},
+    };
+  } catch {
+    return { completedTopics: [], unlockedDrills: {} };
+  }
+}
+
+export function saveProgress(progress) {
+  try {
+    localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
+  } catch {
+    // Ignore quota errors
   }
 }
 

@@ -1,124 +1,169 @@
-import React, { useState } from 'react';
-import { Dumbbell, Eye, EyeOff, RotateCcw, CheckCircle2, AlertTriangle, Sparkles } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Dumbbell, Lock, CheckCircle2, XCircle, ArrowRight, Flame } from 'lucide-react';
+import { evaluateDrillAnswer } from '../utils/tutorEngine';
 
-export default function PracticeDrillsView({ notes, onSetWeak, onLoadSamples }) {
-  const [index, setIndex] = useState(0);
-  const [revealed, setRevealed] = useState(false);
+const LEVELS = [
+  { id: 'easy', label: 'Easy' },
+  { id: 'medium', label: 'Medium' },
+  { id: 'hard', label: 'Hard' },
+  { id: 'veryHardTheory', label: 'Very Hard (Theory)' },
+];
 
-  if (notes.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center h-full text-center p-8 max-w-md mx-auto">
-        <div className="w-14 h-14 rounded-2xl bg-violet-500/10 border border-violet-500/20 flex items-center justify-center mb-4">
-          <Dumbbell className="w-7 h-7 text-violet-400" />
-        </div>
-        <h2 className="text-lg font-semibold text-zinc-100">Practice Drills</h2>
-        <p className="text-sm text-zinc-400 mt-2">
-          Save notes in your Knowledge Memory Bank to practice active-recall drills and automatically flag weak topics.
-        </p>
-        <button
-          type="button"
-          onClick={onLoadSamples}
-          className="mt-5 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-medium transition-colors cursor-pointer"
-        >
-          <Sparkles className="w-4 h-4" />
-          Load Sample Notes
-        </button>
-      </div>
-    );
-  }
+export default function PracticeDrillsView({
+  activeTopic,
+  unlockedLevel = 0,
+  onUnlockLevel,
+}) {
+  const [currentLevelIdx, setCurrentLevelIdx] = useState(0);
+  const [answer, setAnswer] = useState('');
+  const [result, setResult] = useState(null);
 
-  const safeIndex = index % notes.length;
-  const current = notes[safeIndex];
+  useEffect(() => {
+    setCurrentLevelIdx(0);
+    setAnswer('');
+    setResult(null);
+  }, [activeTopic?.id]);
 
-  const handleNext = (markWeak) => {
-    if (typeof markWeak === 'boolean') {
-      onSetWeak(current.id, markWeak);
+  if (!activeTopic?.drills) return null;
+
+  const level = LEVELS[currentLevelIdx];
+  const drill = activeTopic.drills[level.id];
+  const isTheory = level.id === 'veryHardTheory';
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const evalResult = evaluateDrillAnswer(answer, drill, isTheory);
+    setResult(evalResult);
+    if (evalResult.isCorrect && currentLevelIdx >= unlockedLevel) {
+      onUnlockLevel(activeTopic.id, currentLevelIdx + 1);
     }
-    setRevealed(false);
-    setIndex((prev) => (prev + 1) % notes.length);
+  };
+
+  const handleSelectLevel = (idx) => {
+    if (idx > unlockedLevel && idx !== 3) return;
+    setCurrentLevelIdx(idx);
+    setAnswer('');
+    setResult(null);
   };
 
   return (
-    <div className="p-6 max-w-2xl mx-auto flex flex-col justify-center min-h-[75vh] space-y-6">
-      <div className="flex items-center justify-between text-xs text-zinc-400">
-        <span>
-          Drill {safeIndex + 1} of {notes.length}
-        </span>
-        <button
-          type="button"
-          onClick={() => {
-            setIndex(0);
-            setRevealed(false);
-          }}
-          className="inline-flex items-center gap-1 hover:text-zinc-200 cursor-pointer"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-          Restart
-        </button>
+    <div className="p-6 max-w-2xl mx-auto space-y-6">
+      {/* Level Stepper */}
+      <div className="flex flex-wrap items-center gap-2">
+        {LEVELS.map((lvl, idx) => {
+          const isLocked = idx > unlockedLevel && idx !== 3;
+          const isActive = idx === currentLevelIdx;
+          return (
+            <button
+              key={lvl.id}
+              type="button"
+              disabled={isLocked}
+              onClick={() => handleSelectLevel(idx)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors ${
+                isActive
+                  ? 'bg-violet-600 border-violet-500 text-white cursor-pointer'
+                  : isLocked
+                  ? 'bg-zinc-900/40 border-zinc-800/60 text-zinc-600 cursor-not-allowed'
+                  : 'bg-zinc-900 border-zinc-800 text-zinc-300 hover:border-zinc-700 cursor-pointer'
+              }`}
+            >
+              {isLocked ? (
+                <Lock className="w-3 h-3" />
+              ) : lvl.id === 'veryHardTheory' ? (
+                <Flame className="w-3.5 h-3.5 text-amber-400" />
+              ) : (
+                <Dumbbell className="w-3.5 h-3.5" />
+              )}
+              {lvl.label}
+            </button>
+          );
+        })}
       </div>
 
-      {/* Flashcard */}
-      <div className="rounded-2xl bg-zinc-900/80 border border-zinc-800 p-8 space-y-6 shadow-xl">
-        <div className="flex items-center justify-between">
-          <span className="px-2.5 py-0.5 rounded-md bg-violet-500/15 text-violet-300 text-xs font-medium">
-            {current.topic || 'General'}
+      {/* Single Problem Card */}
+      <div className="rounded-2xl bg-zinc-900/75 border border-zinc-800 p-6 space-y-5">
+        <div>
+          <span className="text-xs font-semibold text-violet-400">
+            {activeTopic.title} · {level.label}
           </span>
-          {current.isWeak && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 text-xs font-medium">
-              <AlertTriangle className="w-3 h-3" />
-              Weak Topic
-            </span>
+          <h2 className="text-base font-semibold text-zinc-100 mt-2 leading-relaxed">
+            {drill.prompt}
+          </h2>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-3">
+          {isTheory ? (
+            <textarea
+              value={answer}
+              onChange={(e) => setAnswer(e.target.value)}
+              rows={4}
+              placeholder="Write your theory explanation..."
+              className="w-full px-4 py-3 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-violet-500 resize-none"
+            />
+          ) : (
+            <input
+              type="text"
+              value={answer}
+              onChange={(e) => setAnswer(e.target.value)}
+              placeholder="Enter your answer..."
+              className="w-full px-4 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-violet-500"
+            />
           )}
-        </div>
 
-        <div className="py-4">
-          <p className="text-xs uppercase tracking-wider text-zinc-500 mb-2">Recall the explanation for:</p>
-          <h2 className="text-2xl font-bold text-zinc-100">{current.title}</h2>
-        </div>
-
-        {revealed ? (
-          <div className="p-4 rounded-xl bg-zinc-950/70 border border-zinc-800 text-sm text-zinc-200 leading-relaxed">
-            {current.content}
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setRevealed(true)}
-            className="w-full py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
-          >
-            <Eye className="w-4 h-4" />
-            Reveal Answer
-          </button>
-        )}
-
-        {revealed && (
-          <div className="space-y-2 pt-2">
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => handleNext(true)}
-                className="py-2.5 px-4 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <AlertTriangle className="w-4 h-4" />
-                Needs Review (Mark Weak)
-              </button>
-              <button
-                type="button"
-                onClick={() => handleNext(false)}
-                className="py-2.5 px-4 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <CheckCircle2 className="w-4 h-4" />
-                Got It! Next
-              </button>
-            </div>
+          <div className="flex items-center justify-between gap-3">
             <button
-              type="button"
-              onClick={() => setRevealed(false)}
-              className="w-full py-1.5 text-xs text-zinc-500 hover:text-zinc-300 inline-flex items-center justify-center gap-1 cursor-pointer"
+              type="submit"
+              disabled={!answer.trim()}
+              className="px-5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-40 text-white text-xs font-semibold transition-colors cursor-pointer"
             >
-              <EyeOff className="w-3.5 h-3.5" />
-              Hide Answer
+              Submit & Check
             </button>
+
+            {result?.isCorrect && currentLevelIdx < 2 && (
+              <button
+                type="button"
+                onClick={() => handleSelectLevel(currentLevelIdx + 1)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
+              >
+                Next Level
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        </form>
+
+        {/* Step-by-step Feedback */}
+        {result && (
+          <div
+            className={`rounded-xl p-4 border space-y-2 ${
+              result.isCorrect
+                ? 'bg-emerald-950/20 border-emerald-500/30'
+                : 'bg-red-950/20 border-red-500/30'
+            }`}
+          >
+            <div className="flex items-center gap-2 text-xs font-semibold">
+              {result.isCorrect ? (
+                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+              ) : (
+                <XCircle className="w-4 h-4 text-red-400" />
+              )}
+              <span className={result.isCorrect ? 'text-emerald-200' : 'text-red-200'}>
+                {result.feedback}
+              </span>
+            </div>
+
+            {(result.isCorrect || isTheory) && drill.solutionSteps && (
+              <div className="pt-2 border-t border-zinc-800/70 space-y-1">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                  Step-by-Step Solution
+                </p>
+                {drill.solutionSteps.map((s, i) => (
+                  <p key={i} className="text-xs text-zinc-300">
+                    {s}
+                  </p>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>
