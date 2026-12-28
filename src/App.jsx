@@ -1,13 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   BookOpen,
   FileText,
   Dumbbell,
   GraduationCap,
   PanelLeft,
-  ShieldCheck,
   Sparkles,
   MessageSquare,
+  Zap,
+  Cpu,
+  Settings,
+  CheckCircle2,
 } from 'lucide-react';
 import KnowledgeBank from './components/KnowledgeBank';
 import TutorChatPanel from './components/TutorChatPanel';
@@ -15,8 +18,11 @@ import ConceptGuideView from './components/ConceptGuideView';
 import CheatSheetView from './components/CheatSheetView';
 import PracticeDrillsView from './components/PracticeDrillsView';
 import MockExamView from './components/MockExamView';
+import OfflineBrainDrawer from './components/OfflineBrainDrawer';
+import OnlineSettingsModal from './components/OnlineSettingsModal';
 import { SUBJECT_PACKS, ALL_BUILT_IN_TOPICS } from './data/subjectPacks';
 import { generateTutorReply } from './utils/tutorEngine';
+import { callFastOnlineChat } from './utils/onlineApi';
 import {
   loadNotes,
   saveNotes,
@@ -39,7 +45,7 @@ function createWelcomeMessage(topic) {
   return {
     id: `msg-welcome-${Date.now()}`,
     role: 'assistant',
-    text: `Welcome to **Study-Lens Pro** (100% Offline & Privacy-First)!\n\nWe are currently looking at **${topic.title}** (${topic.subject}). Ask me to explain it like you're a fresher, show a worked example, or switch to any of the 4 study modes above.`,
+    text: `Welcome to **Study-Lens Pro**!\n\nWe are studying **${topic.title}** (${topic.subject}). Switch between **Fast (Online)** and **Offline (Local Brain)** in the top-right, or ask me to explain this like you're a fresher.`,
     suggestions: [
       'Explain this like I am a fresher',
       'Show a worked example',
@@ -54,6 +60,16 @@ export default function App() {
   const [activeTopicId, setActiveTopicId] = useState(ALL_BUILT_IN_TOPICS[0].id);
   const [activeMode, setActiveMode] = useState('tutor');
   const [isBankOpen, setIsBankOpen] = useState(true);
+
+  // Hybrid AI Engine State
+  const [aiMode, setAiMode] = useState('offline'); // 'online' | 'offline'
+  const [isOfflineDrawerOpen, setIsOfflineDrawerOpen] = useState(false);
+  const [isOnlineModalOpen, setIsOnlineModalOpen] = useState(false);
+  const [selectedModelId, setSelectedModelId] = useState('');
+  const [engineStatus, setEngineStatus] = useState('idle'); // 'idle' | 'loading' | 'ready' | 'error'
+  const [progressInfo, setProgressInfo] = useState({ progress: 0, text: '' });
+  const [errorMessage, setErrorMessage] = useState('');
+  const engineRef = useRef(null);
 
   const activeTopic =
     ALL_BUILT_IN_TOPICS.find((t) => t.id === activeTopicId) || ALL_BUILT_IN_TOPICS[0];
@@ -74,6 +90,42 @@ export default function App() {
   useEffect(() => {
     saveProgress(progress);
   }, [progress]);
+
+  const handleStartDownload = async (modelId) => {
+    if (!modelId) return;
+    setSelectedModelId(modelId);
+    setEngineStatus('loading');
+    setErrorMessage('');
+    setProgressInfo({ progress: 0, text: 'Starting WebGPU worker...' });
+
+    try {
+      const { CreateWebWorkerMLCEngine } = await import('@mlc-ai/web-llm');
+      const worker = new Worker(new URL('./workers/llmWorker.js', import.meta.url), {
+        type: 'module',
+      });
+
+      const engine = await CreateWebWorkerMLCEngine(worker, modelId, {
+        initProgressCallback: (report) => {
+          setProgressInfo({
+            progress: report.progress || 0,
+            text: report.text || 'Loading model weights...',
+          });
+        },
+      });
+
+      engineRef.current = engine;
+      setEngineStatus('ready');
+    } catch (err) {
+      setEngineStatus('error');
+      setErrorMessage(err?.message || 'Failed to initialize WebGPU model.');
+    }
+  };
+
+  const handleResetEngine = () => {
+    engineRef.current = null;
+    setEngineStatus('idle');
+    setProgressInfo({ progress: 0, text: '' });
+  };
 
   const handleSelectTopic = (topicId) => {
     setActiveTopicId(topicId);
@@ -97,24 +149,85 @@ export default function App() {
     handleSelectTopic(next.id);
   };
 
-  const handleSendMessage = (text) => {
+  const handleSendMessage = async (text) => {
     const userMsg = {
       id: `msg-u-${Date.now()}`,
       role: 'user',
       text,
     };
-    const reply = generateTutorReply(text, activeTopic, notes);
-    const assistantMsg = {
-      id: `msg-a-${Date.now() + 1}`,
-      role: 'assistant',
-      text: reply.text,
-      suggestions: reply.suggestions,
-    };
-    setMessages((prev) => [...prev, userMsg, assistantMsg]);
-  };
+    const nextMessages = [...messages, userMsg];
+    setMessages(nextMessages);
 
-  const handleClearChat = () => {
-    setMessages([createWelcomeMessage(activeTopic)]);
+    // 1. Fast (Online) Mode
+    if (aiMode === 'online') {
+      try {
+        const replyText = await callFastOnlineChat({
+          messages: nextMessages,
+          activeTopic,
+          customNotes: notes,
+        });
+        setMessages((prev) => [
+          ...prev,
+          { id: `msg-a-${Date.now()}`, role: 'assistant', text: replyText },
+        ]);
+      } catch {
+        const fallback = generateTutorReply(text, activeTopic, notes);
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `msg-a-${Date.now()}`,
+            role: 'assistant',
+            text: `⚠️ **Fast (Online) endpoint not configured** (no \`/api/chat\` or API key set). Click the gear icon next to "Fast (Online)" to configure one, or switch to Offline mode.\n\n---\n*Local Tutor Fallback:*\n${fallback.text}`,
+            suggestions: fallback.suggestions,
+          },
+        ]);
+      }
+      return;
+    }
+
+    // 2. Offline (Local Brain) Mode with WebLLM streaming if loaded
+    if (engineRef.current && engineStatus === 'ready') {
+      const assistantId = `msg-a-${Date.now()}`;
+      setMessages((prev) => [...prev, { id: assistantId, role: 'assistant', text: '...' }]);
+
+      try {
+        const systemPrompt = `You are Study-Lens Pro, a fresher-friendly offline AI study tutor. Active topic: ${activeTopic.title} (${activeTopic.subject}). Summary: ${activeTopic.summary}`;
+        const stream = await engineRef.current.chat.completions.create({
+          messages: [
+            { role: 'system', content: systemPrompt },
+            ...nextMessages.slice(-6).map((m) => ({ role: m.role, content: m.text })),
+          ],
+          stream: true,
+        });
+
+        let accumulated = '';
+        for await (const chunk of stream) {
+          const delta = chunk.choices?.[0]?.delta?.content || '';
+          accumulated += delta;
+          setMessages((prev) =>
+            prev.map((m) => (m.id === assistantId ? { ...m, text: accumulated } : m))
+          );
+        }
+      } catch {
+        const fallback = generateTutorReply(text, activeTopic, notes);
+        setMessages((prev) =>
+          prev.map((m) => (m.id === assistantId ? { ...m, text: fallback.text } : m))
+        );
+      }
+      return;
+    }
+
+    // 3. Instant Built-in Local Tutor (when WebLLM model isn't downloaded yet)
+    const reply = generateTutorReply(text, activeTopic, notes);
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `msg-a-${Date.now()}`,
+        role: 'assistant',
+        text: reply.text,
+        suggestions: reply.suggestions,
+      },
+    ]);
   };
 
   const handleAddNote = ({ title, topic, content, isWeak }) => {
@@ -127,53 +240,21 @@ export default function App() {
       createdAt: new Date().toISOString(),
     };
     setNotes((prev) => {
-      // Avoid duplicate weak-topic entries from repeated exam mistakes
-      if (isWeak && prev.some((n) => n.title === title && n.isWeak)) {
-        return prev;
-      }
+      if (isWeak && prev.some((n) => n.title === title && n.isWeak)) return prev;
       return [newNote, ...prev];
     });
   };
 
-  const handleToggleWeak = (id) => {
-    setNotes((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, isWeak: !n.isWeak } : n))
-    );
-  };
-
-  const handleDeleteNote = (id) => {
-    setNotes((prev) => prev.filter((n) => n.id !== id));
-  };
-
-  const handleMarkComplete = (topicId) => {
-    setProgress((prev) => ({
-      ...prev,
-      completedTopics: prev.completedTopics.includes(topicId)
-        ? prev.completedTopics
-        : [...prev.completedTopics, topicId],
-    }));
-  };
-
-  const handleUnlockLevel = (topicId, level) => {
-    setProgress((prev) => ({
-      ...prev,
-      unlockedDrills: {
-        ...prev.unlockedDrills,
-        [topicId]: Math.max(prev.unlockedDrills[topicId] || 0, level),
-      },
-    }));
-  };
-
   return (
     <div className="flex flex-col h-screen bg-zinc-950 text-zinc-100 overflow-hidden">
-      {/* Top Bar */}
-      <header className="h-14 border-b border-zinc-800 bg-zinc-950/90 px-4 flex items-center justify-between gap-4 shrink-0">
-        <div className="flex items-center gap-3">
+      {/* Top Header */}
+      <header className="h-14 border-b border-zinc-800 bg-zinc-950/95 px-4 flex items-center justify-between gap-3 shrink-0">
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={() => setIsBankOpen((v) => !v)}
-            title="Toggle Knowledge Bank"
-            className="p-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 transition-colors cursor-pointer"
+            title="Toggle Sidebar"
+            className="p-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 cursor-pointer"
           >
             <PanelLeft className="w-4 h-4" />
           </button>
@@ -181,17 +262,13 @@ export default function App() {
             <div className="w-7 h-7 rounded-lg bg-violet-600 flex items-center justify-center">
               <Sparkles className="w-4 h-4 text-white" />
             </div>
-            <span className="font-bold text-sm tracking-tight text-zinc-100">
+            <span className="font-bold text-sm tracking-tight text-zinc-100 hidden sm:inline">
               Study-Lens Pro
             </span>
           </div>
-          <span className="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-[11px] font-medium">
-            <ShieldCheck className="w-3 h-3" />
-            100% Offline Tutor
-          </span>
         </div>
 
-        {/* Modes */}
+        {/* Mode Tabs */}
         <nav className="flex items-center gap-1 bg-zinc-900/80 p-1 rounded-xl border border-zinc-800 overflow-x-auto">
           {MODES.map((mode) => {
             const Icon = mode.icon;
@@ -201,18 +278,66 @@ export default function App() {
                 key={mode.id}
                 type="button"
                 onClick={() => setActiveMode(mode.id)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                   active
-                    ? 'bg-violet-600 text-white shadow-sm'
+                    ? 'bg-violet-600 text-white'
                     : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
-                {mode.label}
+                <span className="hidden lg:inline">{mode.label}</span>
               </button>
             );
           })}
         </nav>
+
+        {/* Top-Right Compact Pill Switcher */}
+        <div className="flex items-center gap-1.5">
+          <div className="inline-flex items-center bg-zinc-900 p-1 rounded-full border border-zinc-800">
+            <button
+              type="button"
+              onClick={() => setAiMode('online')}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
+                aiMode === 'online'
+                  ? 'bg-sky-600 text-white'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              <Zap className="w-3 h-3" />
+              Fast (Online)
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAiMode('offline');
+                setIsOfflineDrawerOpen(true);
+              }}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
+                aiMode === 'offline'
+                  ? 'bg-violet-600 text-white'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              {engineStatus === 'ready' ? (
+                <CheckCircle2 className="w-3 h-3 text-emerald-300" />
+              ) : (
+                <Cpu className="w-3 h-3" />
+              )}
+              Offline (Local Brain)
+            </button>
+          </div>
+
+          {aiMode === 'online' && (
+            <button
+              type="button"
+              onClick={() => setIsOnlineModalOpen(true)}
+              title="Configure Online Endpoint"
+              className="p-1.5 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-200 cursor-pointer"
+            >
+              <Settings className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
       </header>
 
       {/* Main Content */}
@@ -225,8 +350,10 @@ export default function App() {
             completedTopics={progress.completedTopics}
             notes={notes}
             onAddNote={handleAddNote}
-            onToggleWeak={handleToggleWeak}
-            onDeleteNote={handleDeleteNote}
+            onToggleWeak={(id) =>
+              setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, isWeak: !n.isWeak } : n)))
+            }
+            onDeleteNote={(id) => setNotes((prev) => prev.filter((n) => n.id !== id))}
             onClearAll={() => setNotes([])}
             onExportJSON={() => exportNotesAsJSON(notes)}
           />
@@ -238,14 +365,21 @@ export default function App() {
               messages={messages}
               activeTopic={activeTopic}
               onSendMessage={handleSendMessage}
-              onClearChat={handleClearChat}
+              onClearChat={() => setMessages([createWelcomeMessage(activeTopic)])}
             />
           )}
           {activeMode === 'concept' && (
             <ConceptGuideView
               activeTopic={activeTopic}
               onNextTopic={handleNextTopic}
-              onMarkComplete={handleMarkComplete}
+              onMarkComplete={(topicId) =>
+                setProgress((prev) => ({
+                  ...prev,
+                  completedTopics: prev.completedTopics.includes(topicId)
+                    ? prev.completedTopics
+                    : [...prev.completedTopics, topicId],
+                }))
+              }
               isCompleted={progress.completedTopics.includes(activeTopic.id)}
             />
           )}
@@ -253,12 +387,18 @@ export default function App() {
             <PracticeDrillsView
               activeTopic={activeTopic}
               unlockedLevel={progress.unlockedDrills[activeTopic.id] || 0}
-              onUnlockLevel={handleUnlockLevel}
+              onUnlockLevel={(topicId, level) =>
+                setProgress((prev) => ({
+                  ...prev,
+                  unlockedDrills: {
+                    ...prev.unlockedDrills,
+                    [topicId]: Math.max(prev.unlockedDrills[topicId] || 0, level),
+                  },
+                }))
+              }
             />
           )}
-          {activeMode === 'cheatsheet' && (
-            <CheatSheetView activeTopic={activeTopic} />
-          )}
+          {activeMode === 'cheatsheet' && <CheatSheetView activeTopic={activeTopic} />}
           {activeMode === 'exam' && (
             <MockExamView
               builtInTopics={ALL_BUILT_IN_TOPICS}
@@ -268,6 +408,23 @@ export default function App() {
           )}
         </main>
       </div>
+
+      <OfflineBrainDrawer
+        isOpen={isOfflineDrawerOpen}
+        onClose={() => setIsOfflineDrawerOpen(false)}
+        selectedModelId={selectedModelId}
+        onSelectModel={setSelectedModelId}
+        engineStatus={engineStatus}
+        progressInfo={progressInfo}
+        errorMessage={errorMessage}
+        onStartDownload={handleStartDownload}
+        onResetEngine={handleResetEngine}
+      />
+
+      <OnlineSettingsModal
+        isOpen={isOnlineModalOpen}
+        onClose={() => setIsOnlineModalOpen(false)}
+      />
     </div>
   );
 }
