@@ -11,6 +11,7 @@ export default defineConfig({
       registerType: 'autoUpdate', // This makes sure users always get your newest updates automatically!
       workbox: {
         maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
+        navigateFallbackDenylist: [/^\/robots\.txt$/, /^\/sitemap\.xml$/],
       },
       manifest: {
         name: 'Study-Lens Pro',
