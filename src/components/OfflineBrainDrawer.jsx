@@ -211,19 +211,21 @@ export default function OfflineBrainDrawer({
                     type="button"
                     disabled={engineStatus === 'loading'}
                     onClick={() => onSelectModel(m.id)}
-                    className={`w-full text-left p-3.5 rounded-xl border transition-all cursor-pointer ${
-                      isSelected
-                        ? 'bg-violet-600/15 border-violet-500/60'
-                        : 'bg-zinc-900/50 border-zinc-800 hover:border-zinc-700'
+                    className={`w-full text-left p-2.5 rounded-xl border transition-all ${
+                      !hw?.hasWebGPU
+                        ? 'opacity-50 cursor-not-allowed bg-zinc-900/30 border-zinc-800/60'
+                        : isSelected
+                        ? 'bg-violet-600/15 border-violet-500/60 cursor-pointer'
+                        : 'bg-zinc-900/50 border-zinc-800/80 hover:border-zinc-700 cursor-pointer'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="px-2 py-0.5 rounded-md bg-zinc-800 text-[10px] font-bold text-zinc-200">
+                      <div className="flex items-center gap-1.5">
+                        <span className="px-1.5 py-0.5 rounded bg-zinc-800 text-[10px] font-semibold text-zinc-200">
                           {m.tier}
                         </span>
                         {isRecommended && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 text-[10px] font-semibold">
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px] font-semibold">
                             <Sparkles className="w-2.5 h-2.5" />
                             Recommended
                           </span>
@@ -231,8 +233,8 @@ export default function OfflineBrainDrawer({
                       </div>
                       <span className="text-[11px] font-mono text-zinc-400">{sizeLabel}</span>
                     </div>
-                    <p className="text-xs font-medium text-zinc-100 mt-1.5 truncate">{m.id}</p>
-                    <p className="text-[11px] text-zinc-400 mt-0.5">{m.description}</p>
+                    <p className="text-xs font-medium text-zinc-100 mt-1 truncate">{m.id}</p>
+                    <p className="text-[11px] text-zinc-400 mt-0.5 leading-snug">{m.description}</p>
                   </button>
                 );
               })
@@ -256,10 +258,15 @@ export default function OfflineBrainDrawer({
             type="button"
             onClick={handleDownloadClick}
             disabled={!hw?.hasWebGPU || engineStatus === 'loading' || !selectedModelId}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-40 text-white text-xs font-semibold cursor-pointer"
+            title={!hw?.hasWebGPU ? 'WebGPU is required for in-browser LLM weights' : undefined}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
-            {engineStatus === 'ready' ? 'Reload Model' : 'Download & Load'}
+            {!hw?.hasWebGPU
+              ? 'WebGPU Unavailable'
+              : engineStatus === 'ready'
+              ? 'Reload Model'
+              : 'Download & Load'}
           </button>
         </div>
       </div>

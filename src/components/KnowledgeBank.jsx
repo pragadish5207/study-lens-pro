@@ -86,9 +86,9 @@ export default function KnowledgeBank({
   };
 
   return (
-    <aside className="flex flex-col h-full bg-zinc-900/70 border-r border-zinc-800 w-full md:w-80 lg:w-88 shrink-0">
+    <aside className="flex flex-col h-full bg-zinc-950/90 border-r border-zinc-800/60 w-full md:w-80 lg:w-88 shrink-0">
       {/* Header */}
-      <div className="p-4 border-b border-zinc-800 flex items-center justify-between gap-2">
+      <div className="px-4 py-3.5 border-b border-zinc-800/60 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <BookMarked className="w-5 h-5 text-violet-400" />
           <div>

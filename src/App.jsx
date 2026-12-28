@@ -129,18 +129,6 @@ export default function App() {
 
   const handleSelectTopic = (topicId) => {
     setActiveTopicId(topicId);
-    const nextTopic = ALL_BUILT_IN_TOPICS.find((t) => t.id === topicId);
-    if (nextTopic) {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `msg-switch-${Date.now()}`,
-          role: 'assistant',
-          text: `Switched to **${nextTopic.title}** (${nextTopic.subject}). Ready when you are!`,
-          suggestions: ['Explain this like I am a fresher', 'Show a worked example'],
-        },
-      ]);
-    }
   };
 
   const handleNextTopic = () => {
@@ -268,8 +256,8 @@ export default function App() {
           </div>
         </div>
 
-        {/* Mode Tabs */}
-        <nav className="flex items-center gap-1 bg-zinc-900/80 p-1 rounded-xl border border-zinc-800 overflow-x-auto">
+        {/* Slim, Low-Noise Mode Tabs */}
+        <nav className="flex items-center gap-1 overflow-x-auto">
           {MODES.map((mode) => {
             const Icon = mode.icon;
             const active = activeMode === mode.id;
@@ -278,32 +266,36 @@ export default function App() {
                 key={mode.id}
                 type="button"
                 onClick={() => setActiveMode(mode.id)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                   active
-                    ? 'bg-violet-600 text-white'
-                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
+                    ? 'bg-zinc-800/90 text-zinc-100 border border-zinc-700/80'
+                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/60 border border-transparent'
                 }`}
               >
-                <Icon className="w-3.5 h-3.5" />
+                <Icon className={`w-3.5 h-3.5 ${active ? 'text-violet-400' : ''}`} />
                 <span className="hidden lg:inline">{mode.label}</span>
               </button>
             );
           })}
         </nav>
 
-        {/* Top-Right Compact Pill Switcher */}
+        {/* High-Contrast Top-Right Pill Switcher */}
         <div className="flex items-center gap-1.5">
-          <div className="inline-flex items-center bg-zinc-900 p-1 rounded-full border border-zinc-800">
+          <div className="inline-flex items-center bg-zinc-900 p-0.5 rounded-full border border-zinc-700/80 shadow-sm">
             <button
               type="button"
               onClick={() => setAiMode('online')}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
                 aiMode === 'online'
-                  ? 'bg-sky-600 text-white'
-                  : 'text-zinc-400 hover:text-zinc-200'
+                  ? 'bg-sky-500 text-zinc-950 shadow-sm'
+                  : 'text-zinc-300 hover:text-white'
               }`}
             >
-              <Zap className="w-3 h-3" />
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  aiMode === 'online' ? 'bg-zinc-950' : 'bg-sky-400'
+                }`}
+              />
               Fast (Online)
             </button>
             <button
@@ -312,17 +304,21 @@ export default function App() {
                 setAiMode('offline');
                 setIsOfflineDrawerOpen(true);
               }}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
                 aiMode === 'offline'
-                  ? 'bg-violet-600 text-white'
-                  : 'text-zinc-400 hover:text-zinc-200'
+                  ? 'bg-violet-500 text-white shadow-sm'
+                  : 'text-zinc-300 hover:text-white'
               }`}
             >
-              {engineStatus === 'ready' ? (
-                <CheckCircle2 className="w-3 h-3 text-emerald-300" />
-              ) : (
-                <Cpu className="w-3 h-3" />
-              )}
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  engineStatus === 'ready'
+                    ? 'bg-emerald-300'
+                    : aiMode === 'offline'
+                    ? 'bg-white'
+                    : 'bg-zinc-500'
+                }`}
+              />
               Offline (Local Brain)
             </button>
           </div>
