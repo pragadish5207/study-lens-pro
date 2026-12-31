@@ -98,6 +98,7 @@ export default function TutorChatPanel({
   isOfflineReady = false,
   isFastLimitReached = false,
   isFastLimitBlocked = false,
+  isGuest = true,
   onDownloadOffline,
   onSwitchFast,
   onSwitchOffline,
@@ -191,8 +192,21 @@ export default function TutorChatPanel({
 
       {isFastLimitReached && (
         <div className="px-3.5 py-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-200 text-xs flex flex-wrap items-center justify-between gap-2">
-          <span>Daily Fast Mode (Online Mode) 50/day limit reached.</span>
+          <span>
+            {isGuest
+              ? 'Hourly Guest limit (20/hr) reached.'
+              : 'Hourly Fast Mode (50/hr) limit reached.'}
+          </span>
           <div className="flex flex-wrap items-center gap-2">
+            {isGuest && (
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                className="px-2.5 py-1 rounded-lg bg-white hover:bg-zinc-100 text-zinc-900 text-[11px] font-semibold cursor-pointer"
+              >
+                Sign in with Google (50/hr)
+              </button>
+            )}
             <button
               type="button"
               onClick={isOfflineReady ? onSwitchOffline : onDownloadOffline}

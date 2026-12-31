@@ -141,10 +141,22 @@ export async function callFastOnlineChat({ messages, activeTopic, customNotes })
     };
   }
 
-  // 2. Shared/Demo Server Route (/api/fast-chat) with 50/day Redis limit
+  // 2. Shared/Demo Server Route (/api/fast-chat) with hourly Redis limits
   const devKey = getDevKey();
   const headers = { 'Content-Type': 'application/json' };
   if (devKey) headers['X-SLP-Dev-Key'] = devKey;
+
+  try {
+    const rawAuth = sessionStorage.getItem('study_lens_google_auth_v1');
+    if (rawAuth) {
+      const parsed = JSON.parse(rawAuth);
+      if (parsed?.idToken) {
+        headers.Authorization = `Bearer ${parsed.idToken}`;
+      }
+    }
+  } catch {
+    // Ignore
+  }
 
   const res = await fetch('/api/fast-chat', {
     method: 'POST',
@@ -168,6 +180,7 @@ export async function callFastOnlineChat({ messages, activeTopic, customNotes })
 
   return {
     reply: data.reply || 'No response generated.',
+    tier: data.tier || 'guest',
     used: data.used,
     limit: data.limit,
     remaining: data.remaining,

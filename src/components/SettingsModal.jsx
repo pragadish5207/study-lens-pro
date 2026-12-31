@@ -9,6 +9,8 @@ import {
   CheckCircle2,
   AlertTriangle,
   Trash2,
+  LogIn,
+  LogOut,
 } from 'lucide-react';
 import {
   getByokConfig,
@@ -18,6 +20,12 @@ import {
   getDevKey,
   saveDevKey,
 } from '../utils/onlineApi';
+import {
+  getGoogleClientId,
+  loadGoogleGsiScript,
+  saveGoogleAuth,
+  clearGoogleAuth,
+} from '../utils/auth';
 
 export default function SettingsModal({
   isOpen,
@@ -27,6 +35,8 @@ export default function SettingsModal({
   serverUsage,
   onByokChange,
   onOpenLegal,
+  googleAuth,
+  onGoogleAuthChange,
 }) {
   const initialByok = getByokConfig();
   const [nameInput, setNameInput] = useState(displayName || 'Student');
@@ -37,13 +47,47 @@ export default function SettingsModal({
   const [testing, setTesting] = useState(false);
   const [devKey, setDevKey] = useState(() => getDevKey());
   const [showDevBypass, setShowDevBypass] = useState(false);
+  const [authError, setAuthError] = useState('');
 
   if (!isOpen) return null;
 
   const hasByok = Boolean(apiKey.trim());
+  const tier = serverUsage?.tier || (googleAuth ? 'signed_in' : 'guest');
   const used = serverUsage?.used || 0;
-  const limit = serverUsage?.limit || 50;
-  const pct = Math.min(100, Math.round((used / limit) * 100));
+  const limit = serverUsage?.limit ?? (tier === 'signed_in' ? 50 : 20);
+  const isUnlimited = tier === 'admin' || limit === null;
+  const pct = isUnlimited ? 0 : Math.min(100, Math.round((used / Math.max(1, limit)) * 100));
+
+  const handleGoogleSignIn = async () => {
+    setAuthError('');
+    const clientId = getGoogleClientId();
+    if (!clientId) {
+      setAuthError('Google Sign-In is not configured (missing VITE_GOOGLE_CLIENT_ID).');
+      return;
+    }
+    try {
+      const gsi = await loadGoogleGsiScript();
+      gsi.initialize({
+        client_id: clientId,
+        callback: (response) => {
+          if (response?.credential) {
+            const auth = saveGoogleAuth(response.credential);
+            if (auth) onGoogleAuthChange?.(auth);
+          } else {
+            setAuthError('Google Sign-In did not return a credential.');
+          }
+        },
+      });
+      gsi.prompt();
+    } catch (err) {
+      setAuthError(err?.message || 'Could not start Google Sign-In.');
+    }
+  };
+
+  const handleGoogleSignOut = () => {
+    clearGoogleAuth();
+    onGoogleAuthChange?.(null);
+  };
 
   const handleTestKey = async () => {
     setTesting(true);
@@ -105,6 +149,46 @@ export default function SettingsModal({
           </div>
         </div>
 
+        {/* Optional Google Account */}
+        <div className="space-y-2 pt-2 border-t border-zinc-800/80">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+            Account (Optional)
+          </h3>
+          {googleAuth ? (
+            <div className="rounded-xl bg-zinc-900/70 border border-zinc-800 p-3 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-zinc-100 truncate">{googleAuth.name}</p>
+                <p className="text-[11px] text-zinc-400 truncate">{googleAuth.email}</p>
+              </div>
+              <button
+                type="button"
+                onClick={handleGoogleSignOut}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-200 cursor-pointer shrink-0"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                Sign out
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-1.5">
+              <button
+                type="button"
+                onClick={handleGoogleSignIn}
+                className="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-white hover:bg-zinc-100 text-zinc-900 text-xs font-semibold transition-colors cursor-pointer"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                Sign in with Google (50/hr)
+              </button>
+              <p className="text-[10px] text-zinc-500">
+                Optional. Guests still get 20/hr in Fast Mode and unlimited Offline Mode.
+              </p>
+              {authError && (
+                <p className="text-[11px] text-amber-300">{authError}</p>
+              )}
+            </div>
+          )}
+        </div>
+
         {/* Usage & Limits */}
         <div className="space-y-2.5 pt-2 border-t border-zinc-800/80">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
@@ -117,11 +201,19 @@ export default function SettingsModal({
               <CheckCircle2 className="w-4 h-4 shrink-0" />
               <span>BYOK active — unlimited by app cap</span>
             </div>
+          ) : isUnlimited ? (
+            <div className="rounded-xl bg-emerald-950/30 border border-emerald-500/30 p-3 flex items-center gap-2 text-xs text-emerald-300">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>Admin: Unlimited</span>
+            </div>
           ) : (
             <div className="rounded-xl bg-zinc-900/70 border border-zinc-800 p-3 space-y-2">
               <div className="flex items-center justify-between text-xs">
                 <span className="text-zinc-300">
-                  Shared Fast quota: <strong>{used} / {limit} today</strong>
+                  {tier === 'signed_in' ? 'Signed in' : 'Guest'}:{' '}
+                  <strong>
+                    {used} / {limit} this hour
+                  </strong>
                 </span>
                 <span className="text-zinc-400 text-[11px]">
                   {Math.max(0, limit - used)} left

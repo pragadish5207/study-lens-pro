@@ -22,6 +22,7 @@ import SeoHead from './components/SeoHead';
 import { ALL_BUILT_IN_TOPICS } from './data/subjectPacks';
 import { generateTutorReply } from './utils/tutorEngine';
 import { callFastOnlineChat, getByokConfig } from './utils/onlineApi';
+import { getGoogleAuth } from './utils/auth';
 import {
   loadNotes,
   saveNotes,
@@ -41,9 +42,17 @@ export default function App() {
   const [progress, setProgress] = useState(() => loadProgress());
   const [profile, setProfile] = useState(() => loadUserProfile());
   const [hasByok, setHasByok] = useState(() => Boolean(getByokConfig().apiKey));
+  const [googleAuth, setGoogleAuth] = useState(() => getGoogleAuth());
   const [serverUsage, setServerUsage] = useState(() => {
+    const initialAuth = getGoogleAuth();
+    const initialLimit = initialAuth ? 50 : 20;
     const saved = loadFastUsage();
-    return { used: saved.requests || 0, limit: 50, remaining: Math.max(0, 50 - (saved.requests || 0)) };
+    return {
+      tier: initialAuth ? 'signed_in' : 'guest',
+      used: saved.requests || 0,
+      limit: initialLimit,
+      remaining: Math.max(0, initialLimit - (saved.requests || 0)),
+    };
   });
 
   const [sessions, setSessions] = useState(() => {
@@ -204,8 +213,12 @@ export default function App() {
     setActiveTopicId(next.id);
   };
 
+  const isUnlimitedTier = serverUsage.tier === 'admin' || serverUsage.limit === null;
   const isFastLimitReached =
-    aiMode === 'online' && !hasByok && serverUsage.used >= (serverUsage.limit || 50);
+    aiMode === 'online' &&
+    !hasByok &&
+    !isUnlimitedTier &&
+    serverUsage.used >= (serverUsage.limit || (googleAuth ? 50 : 20));
 
   const handleSendMessage = async (text) => {
     if (isFastLimitReached) return;
@@ -221,11 +234,12 @@ export default function App() {
           activeTopic,
           customNotes: notes,
         });
-        if (!res.byok && typeof res.used === 'number') {
+        if (!res.byok) {
           setServerUsage({
-            used: res.used,
-            limit: res.limit || 50,
-            remaining: res.remaining ?? Math.max(0, 50 - res.used),
+            tier: res.tier || (googleAuth ? 'signed_in' : 'guest'),
+            used: typeof res.used === 'number' ? res.used : 0,
+            limit: res.limit === null ? null : (res.limit || (googleAuth ? 50 : 20)),
+            remaining: res.remaining,
           });
         }
         updateCurrentSessionMessages((prev) => [
@@ -234,9 +248,13 @@ export default function App() {
         ]);
       } catch (err) {
         if (err?.status === 429) {
+          const ld = err.limitData || {};
+          const lTier = ld.tier || (googleAuth ? 'signed_in' : 'guest');
+          const lLimit = ld.limit || (lTier === 'signed_in' ? 50 : 20);
           setServerUsage({
-            used: err.limitData?.used || 50,
-            limit: err.limitData?.limit || 50,
+            tier: lTier,
+            used: ld.used || lLimit,
+            limit: lLimit,
             remaining: 0,
           });
           updateCurrentSessionMessages((prev) => [
@@ -244,7 +262,7 @@ export default function App() {
             {
               id: `msg-a-${Date.now()}`,
               role: 'assistant',
-              text: `**Daily Fast (50/day) limit reached.** Switch to **Offline (Local Brain)** or add your own **BYOK Gemini API key** in Settings.`,
+              text: `**${ld.error || 'Hourly Fast Mode limit reached.'}** Switch to **Offline Mode (Privacy Mode)**${lTier === 'guest' ? ', **Sign in with Google (50/hr)**,' : ''} or add your own **BYOK Gemini API key** in Settings.`,
             },
           ]);
           return;
@@ -255,7 +273,7 @@ export default function App() {
           {
             id: `msg-a-${Date.now()}`,
             role: 'assistant',
-            text: `**Fast (Online) unavailable** (${err?.message || 'endpoint not configured'}).\n\n---\n${fallback.text}`,
+            text: `**Fast Mode (Online Mode) unavailable** (${err?.message || 'endpoint not configured'}).\n\n---\n${fallback.text}`,
           },
         ]);
       }
@@ -469,7 +487,12 @@ export default function App() {
               aiMode={aiMode}
               isOfflineReady={engineStatus === 'ready'}
               isFastLimitReached={isFastLimitReached}
-              isFastLimitBlocked={!hasByok && serverUsage.used >= (serverUsage.limit || 50)}
+              isFastLimitBlocked={
+                !hasByok &&
+                !isUnlimitedTier &&
+                serverUsage.used >= (serverUsage.limit || (googleAuth ? 50 : 20))
+              }
+              isGuest={!googleAuth}
               onDownloadOffline={() => setIsOfflineDrawerOpen(true)}
               onSwitchFast={() => setAiMode('online')}
               onSwitchOffline={() => setAiMode('offline')}
@@ -566,6 +589,17 @@ export default function App() {
         serverUsage={serverUsage}
         onByokChange={setHasByok}
         onOpenLegal={(tab) => setLegalModalTab(tab)}
+        googleAuth={googleAuth}
+        onGoogleAuthChange={(auth) => {
+          setGoogleAuth(auth);
+          const nextLimit = auth ? 50 : 20;
+          setServerUsage({
+            tier: auth ? 'signed_in' : 'guest',
+            used: 0,
+            limit: nextLimit,
+            remaining: nextLimit,
+          });
+        }}
       />
 
       <LegalModal

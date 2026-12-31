@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 
-const DAILY_LIMIT = 50;
+const GUEST_HOURLY_LIMIT = 20;
+const SIGNED_IN_HOURLY_LIMIT = 50;
 const COOKIE_NAME = 'slp_uid';
 
 function parseCookies(cookieHeader = '') {
@@ -33,10 +34,49 @@ function getClientIp(req) {
   return req.socket?.remoteAddress || 'anon';
 }
 
-function getNextUtcMidnightIso() {
+function getHourBucket() {
+  return new Date().toISOString().slice(0, 13); // YYYY-MM-DDTHH
+}
+
+function getNextUtcHourIso() {
   const now = new Date();
-  const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 0, 0));
+  const next = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), now.getUTCHours() + 1, 0, 0)
+  );
   return next.toISOString();
+}
+
+async function verifyGoogleToken(idToken) {
+  if (!idToken) return null;
+  try {
+    const res = await fetch(
+      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`
+    );
+    if (!res.ok) return null;
+    const payload = await res.json();
+    const expectedClientId = process.env.GOOGLE_CLIENT_ID;
+    if (expectedClientId && payload.aud !== expectedClientId) {
+      return null;
+    }
+    if (!payload.sub || payload.email_verified === 'false') {
+      return null;
+    }
+    return {
+      sub: String(payload.sub),
+      email: String(payload.email || '').toLowerCase(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function isAdminEmail(email) {
+  if (!email) return false;
+  const list = String(process.env.ADMIN_EMAILS || '')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  return list.includes(email.toLowerCase());
 }
 
 async function incrementRedisCounter(key) {
@@ -59,7 +99,7 @@ async function incrementRedisCounter(key) {
     },
     body: JSON.stringify([
       ['INCR', key],
-      ['EXPIRE', key, 86400, 'NX'],
+      ['EXPIRE', key, 3600, 'NX'],
     ]),
   });
 
@@ -97,6 +137,7 @@ export default async function handler(req, res) {
     }
   }
 
+  // Secondary fallback: DEV_BYPASS_SECRET via X-SLP-Dev-Key
   const devBypassSecret = process.env.DEV_BYPASS_SECRET;
   const providedDevKey = req.headers['x-slp-dev-key'];
   const isDevBypass =
@@ -105,14 +146,34 @@ export default async function handler(req, res) {
     providedDevKey.length > 0 &&
     providedDevKey === devBypassSecret;
 
+  // Optional Google Sign-In verification (never trust email/id from req.body)
+  const authHeader = req.headers.authorization || '';
+  const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const verifiedUser = bearerToken ? await verifyGoogleToken(bearerToken) : null;
+
+  let tier = 'guest';
+  let limit = GUEST_HOURLY_LIMIT;
+  let skipLimit = false;
+  const hourBucket = getHourBucket();
+  const resetAt = getNextUtcHourIso();
+
+  if (isDevBypass || (verifiedUser && isAdminEmail(verifiedUser.email))) {
+    tier = 'admin';
+    limit = null;
+    skipLimit = true;
+  } else if (verifiedUser) {
+    tier = 'signed_in';
+    limit = SIGNED_IN_HOURLY_LIMIT;
+  }
+
   const ip = getClientIp(req);
-  const identifier = uid || ip;
-  const today = new Date().toISOString().slice(0, 10);
-  const redisKey = `slp:fast:${identifier}:${today}`;
-  const resetAt = getNextUtcMidnightIso();
+  const redisKey =
+    tier === 'signed_in'
+      ? `slp:fast:u:${verifiedUser.sub}:${hourBucket}`
+      : `slp:fast:g:${uid || ip}:${hourBucket}`;
 
   let used = 0;
-  if (!isDevBypass) {
+  if (!skipLimit) {
     try {
       const result = await incrementRedisCounter(redisKey);
       used = result.used;
@@ -125,22 +186,26 @@ export default async function handler(req, res) {
     res.setHeader('Set-Cookie', setCookieHeader);
   }
 
-  if (!isDevBypass && used > DAILY_LIMIT) {
-    res.setHeader('X-RateLimit-Limit', String(DAILY_LIMIT));
-    res.setHeader('X-RateLimit-Used', String(DAILY_LIMIT));
+  if (!skipLimit && used > limit) {
+    res.setHeader('X-RateLimit-Limit', String(limit));
+    res.setHeader('X-RateLimit-Used', String(limit));
     res.setHeader('X-RateLimit-Remaining', '0');
     return res.status(429).json({
-      error: 'Daily Fast limit reached',
-      limit: DAILY_LIMIT,
-      used: DAILY_LIMIT,
+      error: tier === 'guest' ? 'Hourly Guest limit reached (20/hr)' : 'Hourly Fast limit reached (50/hr)',
+      tier,
+      limit,
+      used: limit,
+      remaining: 0,
       resetAt,
     });
   }
 
-  const remaining = isDevBypass ? DAILY_LIMIT : Math.max(0, DAILY_LIMIT - used);
-  res.setHeader('X-RateLimit-Limit', String(DAILY_LIMIT));
-  res.setHeader('X-RateLimit-Used', String(used));
-  res.setHeader('X-RateLimit-Remaining', String(remaining));
+  const remaining = skipLimit ? null : Math.max(0, limit - used);
+  if (!skipLimit) {
+    res.setHeader('X-RateLimit-Limit', String(limit));
+    res.setHeader('X-RateLimit-Used', String(used));
+    res.setHeader('X-RateLimit-Remaining', String(remaining));
+  }
 
   try {
     const { messages = [] } = req.body || {};
@@ -177,8 +242,9 @@ export default async function handler(req, res) {
 
     return res.status(200).json({
       reply,
+      tier,
       used,
-      limit: DAILY_LIMIT,
+      limit,
       remaining,
       resetAt,
     });

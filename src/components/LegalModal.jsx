@@ -93,9 +93,9 @@ export default function LegalModal({ isOpen, initialTab = 'privacy', onClose }) 
                   </p>
                 </div>
                 <div className="p-3.5 rounded-xl bg-zinc-900/60 border border-zinc-800/80">
-                  <p className="font-semibold text-zinc-100 mb-1">Rate-Limit Tracking</p>
+                  <p className="font-semibold text-zinc-100 mb-1">Optional Google Sign-In &amp; Rate-Limit Tracking</p>
                   <p className="text-zinc-400">
-                    We use an anonymous signed cookie ID (with IP fallback) and a daily message counter stored in Upstash Redis. No names, emails, or prompt text are stored in Redis.
+                    Google Sign-In is optional. If used, we verify your Google ID token on our server and store only an hourly counter keyed to your Google account ID (<code className="text-zinc-200">sub</code>) in Upstash Redis. For guests, we use an anonymous signed cookie ID (with IP fallback). No prompt contents are saved in Redis.
                   </p>
                 </div>
                 <div className="p-3.5 rounded-xl bg-zinc-900/60 border border-zinc-800/80">
@@ -116,7 +116,7 @@ export default function LegalModal({ isOpen, initialTab = 'privacy', onClose }) 
                   Study-Lens Pro is provided for <strong className="text-zinc-100">educational use only</strong> on an &ldquo;as is&rdquo; basis using free-tier infrastructure (Vercel, Upstash, Google Gemini), so uptime and response speed may vary.
                 </li>
                 <li>
-                  Built-in <strong className="text-zinc-100">Fast Mode (Online Mode)</strong> is capped at <strong className="text-zinc-100">50 messages per user per day</strong>. Once reached, you can switch to <strong className="text-zinc-100">Offline Mode (Privacy Mode)</strong> or add your own BYOK key.
+                  Built-in <strong className="text-zinc-100">Fast Mode (Online Mode)</strong> is capped at <strong className="text-zinc-100">20 requests/hour (Guest)</strong> and <strong className="text-zinc-100">50 requests/hour (Signed-in Google user)</strong>. Once reached, you can switch to <strong className="text-zinc-100">Offline Mode (Privacy Mode)</strong> or add your own BYOK key.
                 </li>
                 <li>
                   Study-Lens Pro&apos;s code and design belong to <strong className="text-zinc-100">Pragadishwar (pragadish5207)</strong>. You retain full ownership of your notes and study content.
