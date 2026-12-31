@@ -1,5 +1,8 @@
 const GOOGLE_AUTH_KEY = 'study_lens_google_auth_v1';
 
+let gsiInitialized = false;
+let activeCredentialCallback = null;
+
 function decodeJwtPayload(token) {
   try {
     const part = token.split('.')[1];
@@ -77,4 +80,55 @@ export function loadGoogleGsiScript() {
 
 export function getGoogleClientId() {
   return import.meta.env?.VITE_GOOGLE_CLIENT_ID || '';
+}
+
+export async function renderGoogleButton(containerEl, onSuccess, onError) {
+  if (!containerEl) return;
+  const clientId = getGoogleClientId();
+  if (!clientId) {
+    onError?.('Google Sign-In is not configured (missing VITE_GOOGLE_CLIENT_ID).');
+    return;
+  }
+
+  activeCredentialCallback = (response) => {
+    if (response?.credential) {
+      const auth = saveGoogleAuth(response.credential);
+      if (auth) {
+        onSuccess?.(auth);
+      } else {
+        onError?.('Could not decode Google credential.');
+      }
+    } else {
+      onError?.('Google Sign-In did not return a credential.');
+    }
+  };
+
+  try {
+    const gsi = await loadGoogleGsiScript();
+    if (!gsi) {
+      onError?.('Google Identity Services failed to initialize.');
+      return;
+    }
+
+    if (!gsiInitialized) {
+      gsi.initialize({
+        client_id: clientId,
+        use_fedcm_for_prompt: false,
+        callback: (response) => {
+          activeCredentialCallback?.(response);
+        },
+      });
+      gsiInitialized = true;
+    }
+
+    containerEl.innerHTML = '';
+    gsi.renderButton(containerEl, {
+      theme: 'filled_black',
+      size: 'large',
+      width: 280,
+      text: 'signin_with',
+    });
+  } catch (err) {
+    onError?.(err?.message || 'Could not load Google Sign-In button.');
+  }
 }

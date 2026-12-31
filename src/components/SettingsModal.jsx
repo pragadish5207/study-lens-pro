@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   X,
   User,
@@ -9,7 +9,6 @@ import {
   CheckCircle2,
   AlertTriangle,
   Trash2,
-  LogIn,
   LogOut,
 } from 'lucide-react';
 import {
@@ -21,9 +20,7 @@ import {
   saveDevKey,
 } from '../utils/onlineApi';
 import {
-  getGoogleClientId,
-  loadGoogleGsiScript,
-  saveGoogleAuth,
+  renderGoogleButton,
   clearGoogleAuth,
 } from '../utils/auth';
 
@@ -48,6 +45,22 @@ export default function SettingsModal({
   const [devKey, setDevKey] = useState(() => getDevKey());
   const [showDevBypass, setShowDevBypass] = useState(false);
   const [authError, setAuthError] = useState('');
+  const googleBtnRef = useRef(null);
+
+  useEffect(() => {
+    if (!isOpen || googleAuth || !googleBtnRef.current) return;
+    setAuthError('');
+    renderGoogleButton(
+      googleBtnRef.current,
+      (auth) => {
+        setAuthError('');
+        onGoogleAuthChange?.(auth);
+      },
+      (msg) => {
+        setAuthError(msg || 'Could not start Google Sign-In.');
+      }
+    );
+  }, [isOpen, googleAuth, onGoogleAuthChange]);
 
   if (!isOpen) return null;
 
@@ -57,32 +70,6 @@ export default function SettingsModal({
   const limit = serverUsage?.limit ?? (tier === 'signed_in' ? 50 : 20);
   const isUnlimited = tier === 'admin' || limit === null;
   const pct = isUnlimited ? 0 : Math.min(100, Math.round((used / Math.max(1, limit)) * 100));
-
-  const handleGoogleSignIn = async () => {
-    setAuthError('');
-    const clientId = getGoogleClientId();
-    if (!clientId) {
-      setAuthError('Google Sign-In is not configured (missing VITE_GOOGLE_CLIENT_ID).');
-      return;
-    }
-    try {
-      const gsi = await loadGoogleGsiScript();
-      gsi.initialize({
-        client_id: clientId,
-        callback: (response) => {
-          if (response?.credential) {
-            const auth = saveGoogleAuth(response.credential);
-            if (auth) onGoogleAuthChange?.(auth);
-          } else {
-            setAuthError('Google Sign-In did not return a credential.');
-          }
-        },
-      });
-      gsi.prompt();
-    } catch (err) {
-      setAuthError(err?.message || 'Could not start Google Sign-In.');
-    }
-  };
 
   const handleGoogleSignOut = () => {
     clearGoogleAuth();
@@ -171,14 +158,7 @@ export default function SettingsModal({
             </div>
           ) : (
             <div className="space-y-1.5">
-              <button
-                type="button"
-                onClick={handleGoogleSignIn}
-                className="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-white hover:bg-zinc-100 text-zinc-900 text-xs font-semibold transition-colors cursor-pointer"
-              >
-                <LogIn className="w-3.5 h-3.5" />
-                Sign in with Google (50/hr)
-              </button>
+              <div ref={googleBtnRef} className="flex justify-center min-h-[40px]" />
               <p className="text-[10px] text-zinc-500">
                 Optional. Guests still get 20/hr in Fast Mode and unlimited Offline Mode.
               </p>
