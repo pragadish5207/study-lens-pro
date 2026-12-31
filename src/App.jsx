@@ -20,6 +20,7 @@ import PracticeDrillsView from './components/PracticeDrillsView';
 import MockExamView from './components/MockExamView';
 import OfflineBrainDrawer from './components/OfflineBrainDrawer';
 import OnlineSettingsModal from './components/OnlineSettingsModal';
+import SeoHead from './components/SeoHead';
 import { SUBJECT_PACKS, ALL_BUILT_IN_TOPICS } from './data/subjectPacks';
 import { generateTutorReply } from './utils/tutorEngine';
 import { callFastOnlineChat } from './utils/onlineApi';
@@ -235,6 +236,7 @@ export default function App() {
 
   return (
     <div className="flex flex-col h-screen bg-zinc-950 text-zinc-100 overflow-hidden">
+      <SeoHead activeMode={activeMode} />
       {/* Top Header */}
       <header className="h-14 border-b border-zinc-800 bg-zinc-950/95 px-4 flex items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-2.5">
