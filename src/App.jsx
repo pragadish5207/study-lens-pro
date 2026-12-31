@@ -1,15 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  BookOpen,
-  FileText,
-  Dumbbell,
-  GraduationCap,
   PanelLeft,
   Sparkles,
-  MessageSquare,
   Settings,
   Sun,
   Moon,
+  ArrowLeft,
 } from 'lucide-react';
 import KnowledgeBank from './components/KnowledgeBank';
 import TutorChatPanel from './components/TutorChatPanel';
@@ -32,14 +28,6 @@ import {
   saveProgress,
   exportNotesAsJSON,
 } from './utils/storage';
-
-const MODES = [
-  { id: 'tutor', label: 'Tutor', icon: MessageSquare },
-  { id: 'concept', label: 'Concept Guide', icon: BookOpen },
-  { id: 'drills', label: 'Practice Drills', icon: Dumbbell },
-  { id: 'cheatsheet', label: 'Cheat Sheet', icon: FileText },
-  { id: 'exam', label: 'Mock Exam', icon: GraduationCap },
-];
 
 export default function App() {
   const [notes, setNotes] = useState(() => loadNotes());
@@ -234,29 +222,6 @@ export default function App() {
           </div>
         </div>
 
-        {/* Slim Mode Switcher */}
-        <nav className="hidden md:flex items-center gap-1">
-          {MODES.map((mode) => {
-            const Icon = mode.icon;
-            const active = activeMode === mode.id;
-            return (
-              <button
-                key={mode.id}
-                type="button"
-                onClick={() => setActiveMode(mode.id)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-zinc-800/90 text-zinc-100'
-                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/50'
-                }`}
-              >
-                <Icon className={`w-3.5 h-3.5 ${active ? 'text-violet-400' : ''}`} />
-                {mode.label}
-              </button>
-            );
-          })}
-        </nav>
-
         {/* Compact Status Badge + Theme Toggle */}
         <div className="flex items-center gap-2">
           <div className="inline-flex items-center bg-zinc-900 p-0.5 rounded-full border border-zinc-700/80">
@@ -332,13 +297,6 @@ export default function App() {
         {isBankOpen && (
           <div className="fixed inset-y-0 left-0 z-40 md:static md:z-auto flex h-full">
             <KnowledgeBank
-              subjectPacks={SUBJECT_PACKS}
-              activeTopicId={activeTopicId}
-              onSelectTopic={(id) => {
-                setActiveTopicId(id);
-                if (window.innerWidth < 768) setIsBankOpen(false);
-              }}
-              completedTopics={progress.completedTopics}
               notes={notes}
               onAddNote={handleAddNote}
               onToggleWeak={(id) =>
@@ -354,13 +312,26 @@ export default function App() {
         )}
 
         <main className="flex-1 overflow-y-auto">
+          {activeMode !== 'tutor' && (
+            <div className="px-6 pt-4">
+              <button
+                type="button"
+                onClick={() => setActiveMode('tutor')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs text-zinc-300 cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                Back to Tutor
+              </button>
+            </div>
+          )}
+
           {activeMode === 'tutor' && (
             <TutorChatPanel
               messages={messages}
-              activeTopic={activeTopic}
+              activeMode={activeMode}
+              onSelectMode={setActiveMode}
               onSendMessage={handleSendMessage}
               onClearChat={() => setMessages([])}
-              onSelectMode={setActiveMode}
               onUploadNoteFile={(title, content) =>
                 handleAddNote({ title, topic: 'Uploaded File', content, isWeak: false })
               }

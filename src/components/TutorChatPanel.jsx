@@ -9,7 +9,19 @@ import {
   GraduationCap,
   BookMarked,
   Trash2,
+  MessageSquare,
+  FileText,
+  ChevronDown,
 } from 'lucide-react';
+import { getNextWelcomeMessage } from '../utils/welcomeMessages';
+
+const MODE_OPTIONS = [
+  { id: 'tutor', label: 'Tutor', icon: MessageSquare },
+  { id: 'concept', label: 'Concept Guide', icon: BookOpen },
+  { id: 'drills', label: 'Practice Drills', icon: Dumbbell },
+  { id: 'cheatsheet', label: 'Cheat Sheet', icon: FileText },
+  { id: 'exam', label: 'Mock Exam', icon: GraduationCap },
+];
 
 function renderInlineMarkdown(text) {
   const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g);
@@ -77,16 +89,19 @@ function MarkdownMessage({ text }) {
 
 export default function TutorChatPanel({
   messages,
-  activeTopic,
+  activeMode,
+  onSelectMode,
   onSendMessage,
   onClearChat,
-  onSelectMode,
   onUploadNoteFile,
   onOpenMemoryBank,
 }) {
   const [input, setInput] = useState('');
+  const [isModeMenuOpen, setIsModeMenuOpen] = useState(false);
+  const [welcome] = useState(() => getNextWelcomeMessage());
   const endRef = useRef(null);
   const fileInputRef = useRef(null);
+  const menuRef = useRef(null);
 
   const hasUserMessages = messages.some((m) => m.role === 'user');
 
@@ -95,6 +110,16 @@ export default function TutorChatPanel({
       endRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
   }, [messages, hasUserMessages]);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setIsModeMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -114,6 +139,9 @@ export default function TutorChatPanel({
     }
   };
 
+  const currentModeObj = MODE_OPTIONS.find((m) => m.id === activeMode) || MODE_OPTIONS[0];
+  const CurrentModeIcon = currentModeObj.icon;
+
   const starterChips = [
     { label: 'Concept Guide', icon: BookOpen, action: () => onSelectMode('concept') },
     { label: 'Practice Drill', icon: Dumbbell, action: () => onSelectMode('drills') },
@@ -125,7 +153,7 @@ export default function TutorChatPanel({
     <div className="w-full max-w-2xl mx-auto space-y-3">
       <form
         onSubmit={handleSubmit}
-        className="flex items-center gap-2 px-3 py-2 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-lg focus-within:border-violet-500/60 transition-colors"
+        className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-lg focus-within:border-violet-500/60 transition-colors relative"
       >
         <input
           ref={fileInputRef}
@@ -143,12 +171,52 @@ export default function TutorChatPanel({
           <Paperclip className="w-4 h-4" />
         </button>
 
+        {/* Compact Mode Dropdown inside Prompt Box */}
+        <div className="relative" ref={menuRef}>
+          <button
+            type="button"
+            onClick={() => setIsModeMenuOpen((v) => !v)}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-zinc-800/80 hover:bg-zinc-800 border border-zinc-700/70 text-xs font-medium text-zinc-200 transition-colors cursor-pointer"
+          >
+            <CurrentModeIcon className="w-3.5 h-3.5 text-violet-400" />
+            <span className="hidden sm:inline">{currentModeObj.label}</span>
+            <ChevronDown className="w-3 h-3 text-zinc-400" />
+          </button>
+
+          {isModeMenuOpen && (
+            <div className="absolute left-0 bottom-full mb-2 w-44 rounded-xl bg-zinc-900 border border-zinc-800 shadow-xl py-1 z-50">
+              {MODE_OPTIONS.map((mode) => {
+                const Icon = mode.icon;
+                const active = mode.id === activeMode;
+                return (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    onClick={() => {
+                      onSelectMode(mode.id);
+                      setIsModeMenuOpen(false);
+                    }}
+                    className={`w-full flex items-center gap-2 px-3 py-2 text-xs text-left transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-violet-600/20 text-violet-200 font-medium'
+                        : 'text-zinc-300 hover:bg-zinc-800'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5 text-violet-400" />
+                    {mode.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
         <input
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Ask a topic, paste notes, or generate a mock exam..."
-          className="flex-1 bg-transparent text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none py-1.5"
+          className="flex-1 bg-transparent text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none py-1.5 px-1"
         />
 
         <button
@@ -187,11 +255,9 @@ export default function TutorChatPanel({
         <div className="w-full max-w-2xl text-center space-y-6">
           <div className="space-y-2">
             <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight bg-gradient-to-r from-zinc-100 via-violet-200 to-sky-300 bg-clip-text text-transparent">
-              Hello! What are we studying today?
+              {welcome.headline}
             </h1>
-            <p className="text-xs sm:text-sm text-zinc-400">
-              Active topic: <span className="text-zinc-200 font-medium">{activeTopic?.title}</span>
-            </p>
+            <p className="text-xs sm:text-sm text-zinc-400">{welcome.subtitle}</p>
           </div>
 
           {promptBox}
@@ -202,11 +268,8 @@ export default function TutorChatPanel({
 
   return (
     <div className="flex flex-col h-full">
-      {/* Subtle Active Topic Bar */}
-      <div className="px-6 py-2 border-b border-zinc-800/60 flex items-center justify-between text-xs">
-        <span className="text-zinc-400 truncate">
-          Studying: <strong className="text-zinc-200 font-medium">{activeTopic?.title}</strong>
-        </span>
+      {/* Subtle Top Action Bar */}
+      <div className="px-6 py-2 border-b border-zinc-800/60 flex items-center justify-end text-xs">
         <button
           type="button"
           onClick={onClearChat}
@@ -260,9 +323,7 @@ export default function TutorChatPanel({
       </div>
 
       {/* Docked Floating Prompt Box */}
-      <div className="px-4 sm:px-6 py-4 border-t border-zinc-800/60">
-        {promptBox}
-      </div>
+      <div className="px-4 sm:px-6 py-4 border-t border-zinc-800/60">{promptBox}</div>
     </div>
   );
 }
