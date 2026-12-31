@@ -208,7 +208,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { messages = [] } = req.body || {};
+    const { messages = [], mode = 'tutor' } = req.body || {};
     const contents = messages
       .filter((m) => m.role !== 'system')
       .map((m) => ({
@@ -216,7 +216,17 @@ export default async function handler(req, res) {
         parts: [{ text: String(m.content || '') }],
       }));
 
-    const systemMsg = messages.find((m) => m.role === 'system')?.content;
+    const modeDirectives = {
+      concept:
+        'Concept Mode: Teach ONE topic at a time like a fresher, explain definitions/formulas clearly with INR ₹ examples where relevant, end with ONE quick check question, and wait for "Next" or "Next topic".',
+      practice:
+        'Practice Mode: Serve ONE question at a time (Easy -> Medium -> Hard for practical, Very Hard for theory). Never reveal the answer early; grade attempts and explain mistakes step by step.',
+      cheat:
+        'Cheat Mode (Exam Survival): Deliver concise high-yield cheat sheets only—key formulas, shortcut rules, common exam traps, and high-weight scoring steps. No fluff.',
+    };
+
+    const incomingSystem = messages.find((m) => m.role === 'system')?.content;
+    const systemMsg = incomingSystem || modeDirectives[mode] || '';
 
     const geminiRes = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`,

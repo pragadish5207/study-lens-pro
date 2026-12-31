@@ -1,3 +1,5 @@
+import { getModePrompt } from './modePrompts';
+
 const BYOK_KEY_STORAGE = 'study_lens_byok_key_v1';
 const BYOK_REMEMBER_STORAGE = 'study_lens_byok_remember_v1';
 const DEV_KEY_STORAGE = 'study_lens_dev_key_v1';
@@ -88,11 +90,18 @@ export async function testByokKey(apiKey) {
   }
 }
 
-export async function callFastOnlineChat({ messages, activeTopic, customNotes }) {
+function normalizeModeKey(mode) {
+  if (mode === 'drills') return 'practice';
+  if (mode === 'cheatsheet') return 'cheat';
+  return mode || 'tutor';
+}
+
+export async function callFastOnlineChat({ messages, activeTopic, customNotes, activeMode = 'tutor' }) {
   const { apiKey } = getByokConfig();
+  const modeKey = normalizeModeKey(activeMode);
 
   const systemPrompt = [
-    'You are Study-Lens Pro, a concise, fresher-friendly AI study tutor.',
+    getModePrompt(modeKey),
     activeTopic
       ? `Active Topic: ${activeTopic.title} (${activeTopic.subject}). Summary: ${activeTopic.summary}`
       : '',
@@ -104,7 +113,7 @@ export async function callFastOnlineChat({ messages, activeTopic, customNotes })
       : '',
   ]
     .filter(Boolean)
-    .join('\n');
+    .join('\n\n');
 
   // 1. BYOK Bypass: call Gemini directly from browser
   if (apiKey) {
@@ -162,6 +171,7 @@ export async function callFastOnlineChat({ messages, activeTopic, customNotes })
     method: 'POST',
     headers,
     body: JSON.stringify({
+      mode: modeKey,
       messages: [
         { role: 'system', content: systemPrompt },
         ...messages.slice(-8).map((m) => ({ role: m.role, content: m.text })),

@@ -23,6 +23,7 @@ import { ALL_BUILT_IN_TOPICS } from './data/subjectPacks';
 import { generateTutorReply } from './utils/tutorEngine';
 import { callFastOnlineChat, getByokConfig } from './utils/onlineApi';
 import { getGoogleAuth } from './utils/auth';
+import { getModePrompt } from './utils/modePrompts';
 import {
   loadNotes,
   saveNotes,
@@ -233,6 +234,7 @@ export default function App() {
           messages: nextMessages,
           activeTopic,
           customNotes: notes,
+          activeMode,
         });
         if (!res.byok) {
           setServerUsage({
@@ -288,7 +290,8 @@ export default function App() {
       ]);
 
       try {
-        const systemPrompt = `You are Study-Lens Pro, a fresher-friendly offline AI study tutor. Active topic: ${activeTopic.title} (${activeTopic.subject}). Summary: ${activeTopic.summary}`;
+        const modeKey = activeMode === 'drills' ? 'practice' : activeMode === 'cheatsheet' ? 'cheat' : activeMode;
+        const systemPrompt = `${getModePrompt(modeKey)}\n\nActive topic: ${activeTopic.title} (${activeTopic.subject}). Summary: ${activeTopic.summary}`;
         const stream = await engineRef.current.chat.completions.create({
           messages: [
             { role: 'system', content: systemPrompt },
