@@ -94,7 +94,12 @@ export default function TutorChatPanel({
   onClearChat,
   onUploadNoteFile,
   isLight = false,
+  aiMode = 'offline',
+  isOfflineReady = false,
   isFastLimitReached = false,
+  isFastLimitBlocked = false,
+  onDownloadOffline,
+  onSwitchFast,
   onSwitchOffline,
   onOpenSettings,
 }) {
@@ -145,17 +150,55 @@ export default function TutorChatPanel({
   const CurrentModeIcon = currentModeObj.icon;
 
   const promptBox = (
-    <div className="w-full max-w-2xl mx-auto space-y-2">
-      {isFastLimitReached && (
-        <div className="px-3.5 py-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-200 text-xs flex flex-wrap items-center justify-between gap-2">
-          <span>Daily Fast (50/day) limit reached.</span>
-          <div className="flex items-center gap-2">
+    <div className="w-full max-w-2xl mx-auto space-y-2.5">
+      {aiMode === 'offline' && !isOfflineReady && (
+        <div
+          className={`px-3.5 py-2.5 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2 ${
+            isLight
+              ? 'bg-violet-50 border-violet-200 text-violet-900'
+              : 'bg-violet-950/30 border-violet-500/30 text-violet-200'
+          }`}
+        >
+          <span>You haven&apos;t downloaded the Offline AI engine yet.</span>
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={onSwitchOffline}
+              onClick={onDownloadOffline}
               className="px-2.5 py-1 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-[11px] font-semibold cursor-pointer"
             >
-              Switch to Offline
+              Download Offline Engine
+            </button>
+            <button
+              type="button"
+              disabled={isFastLimitBlocked}
+              onClick={onSwitchFast}
+              title={isFastLimitBlocked ? 'Daily 50/day Fast Mode limit reached' : undefined}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors ${
+                isFastLimitBlocked
+                  ? 'opacity-40 cursor-not-allowed bg-zinc-800 text-zinc-400'
+                  : isLight
+                  ? 'bg-white hover:bg-zinc-100 border border-zinc-300 text-zinc-800 cursor-pointer'
+                  : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-100 cursor-pointer'
+              }`}
+            >
+              {isFastLimitBlocked
+                ? 'Fast Mode Limit Reached'
+                : 'Switch to Fast Mode (Online Mode)'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {isFastLimitReached && (
+        <div className="px-3.5 py-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-200 text-xs flex flex-wrap items-center justify-between gap-2">
+          <span>Daily Fast Mode (Online Mode) 50/day limit reached.</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={isOfflineReady ? onSwitchOffline : onDownloadOffline}
+              className="px-2.5 py-1 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-[11px] font-semibold cursor-pointer"
+            >
+              {isOfflineReady ? 'Switch to Offline Mode (Privacy Mode)' : 'Download Offline Engine'}
             </button>
             <button
               type="button"

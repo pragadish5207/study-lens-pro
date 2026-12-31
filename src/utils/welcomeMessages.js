@@ -17,7 +17,7 @@ const WELCOME_POOL = [
   { headline: 'Ready for a quick brain warm-up?', subtitle: 'Try a Practice Drill or a 5-question Mock Exam.' },
   { headline: 'Let’s untangle the hard parts.', subtitle: 'Paste a paragraph you find confusing.' },
   { headline: 'Clarity beats memorization.', subtitle: 'Explore the why behind every formula and rule.' },
-  { headline: 'Your personal study partner.', subtitle: 'Switch between Fast (Online) and Offline (Local Brain) anytime.' },
+  { headline: 'Your personal study partner.', subtitle: 'Switch between Fast Mode (Online Mode) and Offline Mode (Privacy Mode) anytime.' },
   { headline: 'What’s the goal for this session?', subtitle: 'Learn a concept, drill problems, or review weak topics.' },
 ];
 

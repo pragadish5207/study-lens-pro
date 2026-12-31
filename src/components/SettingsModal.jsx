@@ -103,7 +103,7 @@ export default function SettingsModal({
         <div className="space-y-2.5 pt-2 border-t border-zinc-800/80">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
             <Gauge className="w-3.5 h-3.5 text-sky-400" />
-            Usage & Limits (Fast Mode)
+            Usage & Limits (Fast Mode (Online Mode))
           </h3>
 
           {hasByok ? (

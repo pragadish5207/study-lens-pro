@@ -356,7 +356,7 @@ export default function App() {
                   aiMode === 'online' ? 'bg-zinc-950' : 'bg-sky-400'
                 }`}
               />
-              Fast
+              Fast Mode (Online Mode)
             </button>
             <button
               type="button"
@@ -377,7 +377,7 @@ export default function App() {
                     : 'bg-zinc-500'
                 }`}
               />
-              Offline
+              Offline Mode (Privacy Mode)
             </button>
           </div>
 
@@ -457,7 +457,12 @@ export default function App() {
                 handleAddNote({ title, topic: 'Uploaded File', content, isWeak: false })
               }
               isLight={isLight}
+              aiMode={aiMode}
+              isOfflineReady={engineStatus === 'ready'}
               isFastLimitReached={isFastLimitReached}
+              isFastLimitBlocked={!hasByok && serverUsage.used >= (serverUsage.limit || 50)}
+              onDownloadOffline={() => setIsOfflineDrawerOpen(true)}
+              onSwitchFast={() => setAiMode('online')}
               onSwitchOffline={() => setAiMode('offline')}
               onOpenSettings={() => setIsSettingsOpen(true)}
             />
