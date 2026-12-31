@@ -6,7 +6,9 @@ import {
   Sun,
   Moon,
   ArrowLeft,
+  X,
 } from 'lucide-react';
+import ChatSidebar from './components/ChatSidebar';
 import KnowledgeBank from './components/KnowledgeBank';
 import TutorChatPanel from './components/TutorChatPanel';
 import ConceptGuideView from './components/ConceptGuideView';
@@ -14,35 +16,54 @@ import CheatSheetView from './components/CheatSheetView';
 import PracticeDrillsView from './components/PracticeDrillsView';
 import MockExamView from './components/MockExamView';
 import OfflineBrainDrawer from './components/OfflineBrainDrawer';
-import OnlineSettingsModal from './components/OnlineSettingsModal';
+import SettingsModal from './components/SettingsModal';
 import SeoHead from './components/SeoHead';
-import { SUBJECT_PACKS, ALL_BUILT_IN_TOPICS } from './data/subjectPacks';
+import { ALL_BUILT_IN_TOPICS } from './data/subjectPacks';
 import { generateTutorReply } from './utils/tutorEngine';
 import { callFastOnlineChat } from './utils/onlineApi';
 import {
   loadNotes,
   saveNotes,
-  loadChatHistory,
-  saveChatHistory,
+  loadSessions,
+  saveSessions,
   loadProgress,
   saveProgress,
+  loadUserProfile,
+  saveUserProfile,
+  loadFastUsage,
+  saveFastUsage,
   exportNotesAsJSON,
 } from './utils/storage';
 
 export default function App() {
   const [notes, setNotes] = useState(() => loadNotes());
   const [progress, setProgress] = useState(() => loadProgress());
+  const [profile, setProfile] = useState(() => loadUserProfile());
+  const [fastUsage, setFastUsage] = useState(() => loadFastUsage());
+
+  const [sessions, setSessions] = useState(() => {
+    const saved = loadSessions();
+    return saved.length > 0
+      ? saved
+      : [{ id: `session-${Date.now()}`, title: 'New Study Session', messages: [] }];
+  });
+  const [activeSessionId, setActiveSessionId] = useState(() => {
+    const saved = loadSessions();
+    return saved.length > 0 ? saved[0].id : null;
+  });
+
   const [activeTopicId, setActiveTopicId] = useState(ALL_BUILT_IN_TOPICS[0].id);
   const [activeMode, setActiveMode] = useState('tutor');
-  const [isBankOpen, setIsBankOpen] = useState(() =>
+  const [isSidebarOpen, setIsSidebarOpen] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 768 : true
   );
+  const [isMemoryDrawerOpen, setIsMemoryDrawerOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [theme, setTheme] = useState('dark');
 
   // Hybrid AI Engine State
   const [aiMode, setAiMode] = useState('offline'); // 'online' | 'offline'
   const [isOfflineDrawerOpen, setIsOfflineDrawerOpen] = useState(false);
-  const [isOnlineModalOpen, setIsOnlineModalOpen] = useState(false);
   const [selectedModelId, setSelectedModelId] = useState('');
   const [engineStatus, setEngineStatus] = useState('idle'); // 'idle' | 'loading' | 'ready' | 'error'
   const [progressInfo, setProgressInfo] = useState({ progress: 0, text: '' });
@@ -52,19 +73,76 @@ export default function App() {
   const activeTopic =
     ALL_BUILT_IN_TOPICS.find((t) => t.id === activeTopicId) || ALL_BUILT_IN_TOPICS[0];
 
-  const [messages, setMessages] = useState(() => loadChatHistory() || []);
+  const currentSession =
+    sessions.find((s) => s.id === activeSessionId) || sessions[0];
+  const messages = currentSession?.messages || [];
+
+  useEffect(() => {
+    if (!activeSessionId && sessions.length > 0) {
+      setActiveSessionId(sessions[0].id);
+    }
+  }, [activeSessionId, sessions]);
 
   useEffect(() => {
     saveNotes(notes);
   }, [notes]);
 
   useEffect(() => {
-    saveChatHistory(messages);
-  }, [messages]);
+    saveSessions(sessions);
+  }, [sessions]);
 
   useEffect(() => {
     saveProgress(progress);
   }, [progress]);
+
+  useEffect(() => {
+    saveUserProfile(profile);
+  }, [profile]);
+
+  useEffect(() => {
+    saveFastUsage(fastUsage);
+  }, [fastUsage]);
+
+  const updateCurrentSessionMessages = (updater) => {
+    setSessions((prev) =>
+      prev.map((s) => {
+        if (s.id !== currentSession?.id) return s;
+        const nextMsgs = typeof updater === 'function' ? updater(s.messages) : updater;
+        const firstUser = nextMsgs.find((m) => m.role === 'user');
+        const nextTitle =
+          firstUser && s.title === 'New Study Session'
+            ? firstUser.text.slice(0, 28) + (firstUser.text.length > 28 ? '...' : '')
+            : s.title;
+        return { ...s, messages: nextMsgs, title: nextTitle };
+      })
+    );
+  };
+
+  const handleNewChat = () => {
+    const newSession = {
+      id: `session-${Date.now()}`,
+      title: 'New Study Session',
+      messages: [],
+    };
+    setSessions((prev) => [newSession, ...prev]);
+    setActiveSessionId(newSession.id);
+    setActiveMode('tutor');
+  };
+
+  const handleDeleteSession = (id) => {
+    setSessions((prev) => {
+      const remaining = prev.filter((s) => s.id !== id);
+      if (remaining.length === 0) {
+        const fresh = { id: `session-${Date.now()}`, title: 'New Study Session', messages: [] };
+        setActiveSessionId(fresh.id);
+        return [fresh];
+      }
+      if (activeSessionId === id) {
+        setActiveSessionId(remaining[0].id);
+      }
+      return remaining;
+    });
+  };
 
   const handleStartDownload = async (modelId) => {
     if (!modelId) return;
@@ -108,30 +186,42 @@ export default function App() {
     setActiveTopicId(next.id);
   };
 
+  const isFastLimitReached =
+    aiMode === 'online' && fastUsage.requests >= (fastUsage.dailyCap || 50);
+
   const handleSendMessage = async (text) => {
+    if (isFastLimitReached) return;
+
     const userMsg = { id: `msg-u-${Date.now()}`, role: 'user', text };
     const nextMessages = [...messages, userMsg];
-    setMessages(nextMessages);
+    updateCurrentSessionMessages(nextMessages);
 
     if (aiMode === 'online') {
+      const estPromptTokens = Math.ceil(text.length / 4);
       try {
         const replyText = await callFastOnlineChat({
           messages: nextMessages,
           activeTopic,
           customNotes: notes,
         });
-        setMessages((prev) => [
+        const estReplyTokens = Math.ceil((replyText || '').length / 4);
+        setFastUsage((prev) => ({
+          ...prev,
+          requests: prev.requests + 1,
+          tokens: prev.tokens + estPromptTokens + estReplyTokens,
+        }));
+        updateCurrentSessionMessages((prev) => [
           ...prev,
           { id: `msg-a-${Date.now()}`, role: 'assistant', text: replyText },
         ]);
       } catch {
         const fallback = generateTutorReply(text, activeTopic, notes);
-        setMessages((prev) => [
+        updateCurrentSessionMessages((prev) => [
           ...prev,
           {
             id: `msg-a-${Date.now()}`,
             role: 'assistant',
-            text: `**Fast (Online) endpoint not configured.** Click the gear icon to set \`/api/chat\` or an API key.\n\n---\n${fallback.text}`,
+            text: `**Fast (Online) endpoint not configured.** Open Settings to set \`/api/chat\` or an API key.\n\n---\n${fallback.text}`,
           },
         ]);
       }
@@ -140,7 +230,10 @@ export default function App() {
 
     if (engineRef.current && engineStatus === 'ready') {
       const assistantId = `msg-a-${Date.now()}`;
-      setMessages((prev) => [...prev, { id: assistantId, role: 'assistant', text: '...' }]);
+      updateCurrentSessionMessages((prev) => [
+        ...prev,
+        { id: assistantId, role: 'assistant', text: '...' },
+      ]);
 
       try {
         const systemPrompt = `You are Study-Lens Pro, a fresher-friendly offline AI study tutor. Active topic: ${activeTopic.title} (${activeTopic.subject}). Summary: ${activeTopic.summary}`;
@@ -156,13 +249,13 @@ export default function App() {
         for await (const chunk of stream) {
           const delta = chunk.choices?.[0]?.delta?.content || '';
           accumulated += delta;
-          setMessages((prev) =>
+          updateCurrentSessionMessages((prev) =>
             prev.map((m) => (m.id === assistantId ? { ...m, text: accumulated } : m))
           );
         }
       } catch {
         const fallback = generateTutorReply(text, activeTopic, notes);
-        setMessages((prev) =>
+        updateCurrentSessionMessages((prev) =>
           prev.map((m) => (m.id === assistantId ? { ...m, text: fallback.text } : m))
         );
       }
@@ -170,7 +263,7 @@ export default function App() {
     }
 
     const reply = generateTutorReply(text, activeTopic, notes);
-    setMessages((prev) => [
+    updateCurrentSessionMessages((prev) => [
       ...prev,
       { id: `msg-a-${Date.now()}`, role: 'assistant', text: reply.text },
     ]);
@@ -192,6 +285,7 @@ export default function App() {
   };
 
   const isLight = theme === 'light';
+  const weakCount = notes.filter((n) => n.isWeak).length;
 
   return (
     <div
@@ -210,7 +304,7 @@ export default function App() {
         <div className="flex items-center gap-2.5">
           <button
             type="button"
-            onClick={() => setIsBankOpen((v) => !v)}
+            onClick={() => setIsSidebarOpen((v) => !v)}
             aria-label="Toggle Sidebar"
             className="p-2 rounded-lg hover:bg-zinc-800/40 text-zinc-400 hover:text-zinc-100 cursor-pointer"
           >
@@ -262,16 +356,14 @@ export default function App() {
             </button>
           </div>
 
-          {aiMode === 'online' && (
-            <button
-              type="button"
-              onClick={() => setIsOnlineModalOpen(true)}
-              aria-label="Online settings"
-              className="p-1.5 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-200 cursor-pointer"
-            >
-              <Settings className="w-3.5 h-3.5" />
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setIsSettingsOpen(true)}
+            aria-label="Open Settings"
+            className="p-1.5 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-200 cursor-pointer"
+          >
+            <Settings className="w-3.5 h-3.5" />
+          </button>
 
           <button
             type="button"
@@ -286,28 +378,31 @@ export default function App() {
 
       {/* Main Content */}
       <div className="flex flex-1 min-h-0 overflow-hidden relative">
-        {/* Mobile Backdrop */}
-        {isBankOpen && (
+        {isSidebarOpen && (
           <div
-            onClick={() => setIsBankOpen(false)}
+            onClick={() => setIsSidebarOpen(false)}
             className="fixed inset-0 z-30 bg-black/50 md:hidden"
           />
         )}
 
-        {isBankOpen && (
+        {isSidebarOpen && (
           <div className="fixed inset-y-0 left-0 z-40 md:static md:z-auto flex h-full">
-            <KnowledgeBank
-              notes={notes}
+            <ChatSidebar
+              sessions={sessions}
+              activeSessionId={currentSession?.id}
+              onNewChat={handleNewChat}
+              onSelectSession={(id) => {
+                setActiveSessionId(id);
+                setActiveMode('tutor');
+                if (window.innerWidth < 768) setIsSidebarOpen(false);
+              }}
+              onDeleteSession={handleDeleteSession}
+              notesCount={notes.length}
+              weakCount={weakCount}
+              onOpenMemoryBank={() => setIsMemoryDrawerOpen(true)}
+              displayName={profile.displayName}
+              onOpenSettings={() => setIsSettingsOpen(true)}
               isLight={isLight}
-              onAddNote={handleAddNote}
-              onToggleWeak={(id) =>
-                setNotes((prev) =>
-                  prev.map((n) => (n.id === id ? { ...n, isWeak: !n.isWeak } : n))
-                )
-              }
-              onDeleteNote={(id) => setNotes((prev) => prev.filter((n) => n.id !== id))}
-              onClearAll={() => setNotes([])}
-              onExportJSON={() => exportNotesAsJSON(notes)}
             />
           </div>
         )}
@@ -332,11 +427,12 @@ export default function App() {
               activeMode={activeMode}
               onSelectMode={setActiveMode}
               onSendMessage={handleSendMessage}
-              onClearChat={() => setMessages([])}
+              onClearChat={handleNewChat}
               onUploadNoteFile={(title, content) =>
                 handleAddNote({ title, topic: 'Uploaded File', content, isWeak: false })
               }
               isLight={isLight}
+              isFastLimitReached={isFastLimitReached}
             />
           )}
           {activeMode === 'concept' && (
@@ -380,6 +476,35 @@ export default function App() {
         </main>
       </div>
 
+      {/* Memory Bank Slide-Over Drawer */}
+      {isMemoryDrawerOpen && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-xs">
+          <div className="relative h-full flex">
+            <button
+              type="button"
+              onClick={() => setIsMemoryDrawerOpen(false)}
+              aria-label="Close Memory Bank"
+              className="absolute top-3.5 right-3.5 z-10 p-1.5 rounded-lg bg-zinc-800/80 text-zinc-300 hover:text-white cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <KnowledgeBank
+              notes={notes}
+              isLight={isLight}
+              onAddNote={handleAddNote}
+              onToggleWeak={(id) =>
+                setNotes((prev) =>
+                  prev.map((n) => (n.id === id ? { ...n, isWeak: !n.isWeak } : n))
+                )
+              }
+              onDeleteNote={(id) => setNotes((prev) => prev.filter((n) => n.id !== id))}
+              onClearAll={() => setNotes([])}
+              onExportJSON={() => exportNotesAsJSON(notes)}
+            />
+          </div>
+        </div>
+      )}
+
       <OfflineBrainDrawer
         isOpen={isOfflineDrawerOpen}
         onClose={() => setIsOfflineDrawerOpen(false)}
@@ -392,9 +517,16 @@ export default function App() {
         onResetEngine={handleResetEngine}
       />
 
-      <OnlineSettingsModal
-        isOpen={isOnlineModalOpen}
-        onClose={() => setIsOnlineModalOpen(false)}
+      <SettingsModal
+        isOpen={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
+        displayName={profile.displayName}
+        onSaveProfile={setProfile}
+        fastUsage={fastUsage}
+        onUpdateDailyCap={(cap) => setFastUsage((prev) => ({ ...prev, dailyCap: cap }))}
+        onResetFastUsage={() =>
+          setFastUsage((prev) => ({ ...prev, requests: 0, tokens: 0 }))
+        }
       />
     </div>
   );

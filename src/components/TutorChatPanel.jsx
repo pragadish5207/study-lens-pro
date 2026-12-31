@@ -94,6 +94,7 @@ export default function TutorChatPanel({
   onClearChat,
   onUploadNoteFile,
   isLight = false,
+  isFastLimitReached = false,
 }) {
   const [input, setInput] = useState('');
   const [isModeMenuOpen, setIsModeMenuOpen] = useState(false);
@@ -142,7 +143,12 @@ export default function TutorChatPanel({
   const CurrentModeIcon = currentModeObj.icon;
 
   const promptBox = (
-    <div className="w-full max-w-2xl mx-auto">
+    <div className="w-full max-w-2xl mx-auto space-y-2">
+      {isFastLimitReached && (
+        <div className="px-3.5 py-2 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs text-center">
+          Daily Fast (Online) limit reached. Reset usage in Settings or switch to <strong>Offline (Local Brain)</strong>.
+        </div>
+      )}
       <form
         onSubmit={handleSubmit}
         className={`flex items-center gap-1.5 px-3 py-2 rounded-2xl border shadow-lg focus-within:border-violet-500/60 transition-colors relative ${
@@ -237,7 +243,7 @@ export default function TutorChatPanel({
 
         <button
           type="submit"
-          disabled={!input.trim()}
+          disabled={!input.trim() || isFastLimitReached}
           aria-label="Send message"
           className="p-2 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-40 text-white transition-colors cursor-pointer"
         >
