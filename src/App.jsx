@@ -7,10 +7,9 @@ import {
   PanelLeft,
   Sparkles,
   MessageSquare,
-  Zap,
-  Cpu,
   Settings,
-  CheckCircle2,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import KnowledgeBank from './components/KnowledgeBank';
 import TutorChatPanel from './components/TutorChatPanel';
@@ -35,32 +34,22 @@ import {
 } from './utils/storage';
 
 const MODES = [
-  { id: 'tutor', label: 'Smart Tutor', icon: MessageSquare },
+  { id: 'tutor', label: 'Tutor', icon: MessageSquare },
   { id: 'concept', label: 'Concept Guide', icon: BookOpen },
   { id: 'drills', label: 'Practice Drills', icon: Dumbbell },
   { id: 'cheatsheet', label: 'Cheat Sheet', icon: FileText },
   { id: 'exam', label: 'Mock Exam', icon: GraduationCap },
 ];
 
-function createWelcomeMessage(topic) {
-  return {
-    id: `msg-welcome-${Date.now()}`,
-    role: 'assistant',
-    text: `Welcome to **Study-Lens Pro**!\n\nWe are studying **${topic.title}** (${topic.subject}). Switch between **Fast (Online)** and **Offline (Local Brain)** in the top-right, or ask me to explain this like you're a fresher.`,
-    suggestions: [
-      'Explain this like I am a fresher',
-      'Show a worked example',
-      'Give me key formulas',
-    ],
-  };
-}
-
 export default function App() {
   const [notes, setNotes] = useState(() => loadNotes());
   const [progress, setProgress] = useState(() => loadProgress());
   const [activeTopicId, setActiveTopicId] = useState(ALL_BUILT_IN_TOPICS[0].id);
   const [activeMode, setActiveMode] = useState('tutor');
-  const [isBankOpen, setIsBankOpen] = useState(true);
+  const [isBankOpen, setIsBankOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+  );
+  const [theme, setTheme] = useState('dark');
 
   // Hybrid AI Engine State
   const [aiMode, setAiMode] = useState('offline'); // 'online' | 'offline'
@@ -75,10 +64,7 @@ export default function App() {
   const activeTopic =
     ALL_BUILT_IN_TOPICS.find((t) => t.id === activeTopicId) || ALL_BUILT_IN_TOPICS[0];
 
-  const [messages, setMessages] = useState(() => {
-    const saved = loadChatHistory();
-    return saved && saved.length > 0 ? saved : [createWelcomeMessage(ALL_BUILT_IN_TOPICS[0])];
-  });
+  const [messages, setMessages] = useState(() => loadChatHistory() || []);
 
   useEffect(() => {
     saveNotes(notes);
@@ -128,26 +114,17 @@ export default function App() {
     setProgressInfo({ progress: 0, text: '' });
   };
 
-  const handleSelectTopic = (topicId) => {
-    setActiveTopicId(topicId);
-  };
-
   const handleNextTopic = () => {
     const idx = ALL_BUILT_IN_TOPICS.findIndex((t) => t.id === activeTopicId);
     const next = ALL_BUILT_IN_TOPICS[(idx + 1) % ALL_BUILT_IN_TOPICS.length];
-    handleSelectTopic(next.id);
+    setActiveTopicId(next.id);
   };
 
   const handleSendMessage = async (text) => {
-    const userMsg = {
-      id: `msg-u-${Date.now()}`,
-      role: 'user',
-      text,
-    };
+    const userMsg = { id: `msg-u-${Date.now()}`, role: 'user', text };
     const nextMessages = [...messages, userMsg];
     setMessages(nextMessages);
 
-    // 1. Fast (Online) Mode
     if (aiMode === 'online') {
       try {
         const replyText = await callFastOnlineChat({
@@ -166,15 +143,13 @@ export default function App() {
           {
             id: `msg-a-${Date.now()}`,
             role: 'assistant',
-            text: `⚠️ **Fast (Online) endpoint not configured** (no \`/api/chat\` or API key set). Click the gear icon next to "Fast (Online)" to configure one, or switch to Offline mode.\n\n---\n*Local Tutor Fallback:*\n${fallback.text}`,
-            suggestions: fallback.suggestions,
+            text: `**Fast (Online) endpoint not configured.** Click the gear icon to set \`/api/chat\` or an API key.\n\n---\n${fallback.text}`,
           },
         ]);
       }
       return;
     }
 
-    // 2. Offline (Local Brain) Mode with WebLLM streaming if loaded
     if (engineRef.current && engineStatus === 'ready') {
       const assistantId = `msg-a-${Date.now()}`;
       setMessages((prev) => [...prev, { id: assistantId, role: 'assistant', text: '...' }]);
@@ -206,16 +181,10 @@ export default function App() {
       return;
     }
 
-    // 3. Instant Built-in Local Tutor (when WebLLM model isn't downloaded yet)
     const reply = generateTutorReply(text, activeTopic, notes);
     setMessages((prev) => [
       ...prev,
-      {
-        id: `msg-a-${Date.now()}`,
-        role: 'assistant',
-        text: reply.text,
-        suggestions: reply.suggestions,
-      },
+      { id: `msg-a-${Date.now()}`, role: 'assistant', text: reply.text },
     ]);
   };
 
@@ -234,32 +203,39 @@ export default function App() {
     });
   };
 
+  const isLight = theme === 'light';
+
   return (
-    <div className="flex flex-col h-screen bg-zinc-950 text-zinc-100 overflow-hidden">
+    <div
+      className={`flex flex-col h-screen overflow-hidden transition-colors ${
+        isLight ? 'bg-zinc-50 text-zinc-900' : 'bg-zinc-950 text-zinc-100'
+      }`}
+    >
       <SeoHead activeMode={activeMode} />
-      {/* Top Header */}
-      <header className="h-14 border-b border-zinc-800 bg-zinc-950/95 px-4 flex items-center justify-between gap-3 shrink-0">
+
+      {/* Minimal Top Bar */}
+      <header
+        className={`h-14 border-b px-4 flex items-center justify-between gap-3 shrink-0 ${
+          isLight ? 'border-zinc-200 bg-white/90' : 'border-zinc-800/60 bg-zinc-950/95'
+        }`}
+      >
         <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={() => setIsBankOpen((v) => !v)}
-            title="Toggle Sidebar"
-            className="p-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 cursor-pointer"
+            aria-label="Toggle Sidebar"
+            className="p-2 rounded-lg hover:bg-zinc-800/40 text-zinc-400 hover:text-zinc-100 cursor-pointer"
           >
             <PanelLeft className="w-4 h-4" />
           </button>
           <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-violet-600 flex items-center justify-center">
-              <Sparkles className="w-4 h-4 text-white" />
-            </div>
-            <span className="font-bold text-sm tracking-tight text-zinc-100 hidden sm:inline">
-              Study-Lens Pro
-            </span>
+            <Sparkles className="w-4 h-4 text-violet-400" />
+            <span className="font-semibold text-sm tracking-tight">Study-Lens Pro</span>
           </div>
         </div>
 
-        {/* Slim, Low-Noise Mode Tabs */}
-        <nav className="flex items-center gap-1 overflow-x-auto">
+        {/* Slim Mode Switcher */}
+        <nav className="hidden md:flex items-center gap-1">
           {MODES.map((mode) => {
             const Icon = mode.icon;
             const active = activeMode === mode.id;
@@ -268,29 +244,27 @@ export default function App() {
                 key={mode.id}
                 type="button"
                 onClick={() => setActiveMode(mode.id)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                   active
-                    ? 'bg-zinc-800/90 text-zinc-100 border border-zinc-700/80'
-                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/60 border border-transparent'
+                    ? 'bg-zinc-800/90 text-zinc-100'
+                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/50'
                 }`}
               >
                 <Icon className={`w-3.5 h-3.5 ${active ? 'text-violet-400' : ''}`} />
-                <span className="hidden lg:inline">{mode.label}</span>
+                {mode.label}
               </button>
             );
           })}
         </nav>
 
-        {/* High-Contrast Top-Right Pill Switcher */}
-        <div className="flex items-center gap-1.5">
-          <div className="inline-flex items-center bg-zinc-900 p-0.5 rounded-full border border-zinc-700/80 shadow-sm">
+        {/* Compact Status Badge + Theme Toggle */}
+        <div className="flex items-center gap-2">
+          <div className="inline-flex items-center bg-zinc-900 p-0.5 rounded-full border border-zinc-700/80">
             <button
               type="button"
               onClick={() => setAiMode('online')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
-                aiMode === 'online'
-                  ? 'bg-sky-500 text-zinc-950 shadow-sm'
-                  : 'text-zinc-300 hover:text-white'
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
+                aiMode === 'online' ? 'bg-sky-500 text-zinc-950' : 'text-zinc-300'
               }`}
             >
               <span
@@ -298,7 +272,7 @@ export default function App() {
                   aiMode === 'online' ? 'bg-zinc-950' : 'bg-sky-400'
                 }`}
               />
-              Fast (Online)
+              Fast
             </button>
             <button
               type="button"
@@ -306,10 +280,8 @@ export default function App() {
                 setAiMode('offline');
                 setIsOfflineDrawerOpen(true);
               }}
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
-                aiMode === 'offline'
-                  ? 'bg-violet-500 text-white shadow-sm'
-                  : 'text-zinc-300 hover:text-white'
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
+                aiMode === 'offline' ? 'bg-violet-500 text-white' : 'text-zinc-300'
               }`}
             >
               <span
@@ -321,7 +293,7 @@ export default function App() {
                     : 'bg-zinc-500'
                 }`}
               />
-              Offline (Local Brain)
+              Offline
             </button>
           </div>
 
@@ -329,41 +301,70 @@ export default function App() {
             <button
               type="button"
               onClick={() => setIsOnlineModalOpen(true)}
-              title="Configure Online Endpoint"
-              className="p-1.5 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-200 cursor-pointer"
+              aria-label="Online settings"
+              className="p-1.5 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-200 cursor-pointer"
             >
               <Settings className="w-3.5 h-3.5" />
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+            aria-label="Toggle theme"
+            className="p-1.5 rounded-lg hover:bg-zinc-800/40 text-zinc-400 hover:text-zinc-200 cursor-pointer"
+          >
+            {isLight ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+          </button>
         </div>
       </header>
 
       {/* Main Content */}
-      <div className="flex flex-1 min-h-0 overflow-hidden">
+      <div className="flex flex-1 min-h-0 overflow-hidden relative">
+        {/* Mobile Backdrop */}
         {isBankOpen && (
-          <KnowledgeBank
-            subjectPacks={SUBJECT_PACKS}
-            activeTopicId={activeTopicId}
-            onSelectTopic={handleSelectTopic}
-            completedTopics={progress.completedTopics}
-            notes={notes}
-            onAddNote={handleAddNote}
-            onToggleWeak={(id) =>
-              setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, isWeak: !n.isWeak } : n)))
-            }
-            onDeleteNote={(id) => setNotes((prev) => prev.filter((n) => n.id !== id))}
-            onClearAll={() => setNotes([])}
-            onExportJSON={() => exportNotesAsJSON(notes)}
+          <div
+            onClick={() => setIsBankOpen(false)}
+            className="fixed inset-0 z-30 bg-black/50 md:hidden"
           />
         )}
 
-        <main className="flex-1 overflow-y-auto bg-zinc-950">
+        {isBankOpen && (
+          <div className="fixed inset-y-0 left-0 z-40 md:static md:z-auto flex h-full">
+            <KnowledgeBank
+              subjectPacks={SUBJECT_PACKS}
+              activeTopicId={activeTopicId}
+              onSelectTopic={(id) => {
+                setActiveTopicId(id);
+                if (window.innerWidth < 768) setIsBankOpen(false);
+              }}
+              completedTopics={progress.completedTopics}
+              notes={notes}
+              onAddNote={handleAddNote}
+              onToggleWeak={(id) =>
+                setNotes((prev) =>
+                  prev.map((n) => (n.id === id ? { ...n, isWeak: !n.isWeak } : n))
+                )
+              }
+              onDeleteNote={(id) => setNotes((prev) => prev.filter((n) => n.id !== id))}
+              onClearAll={() => setNotes([])}
+              onExportJSON={() => exportNotesAsJSON(notes)}
+            />
+          </div>
+        )}
+
+        <main className="flex-1 overflow-y-auto">
           {activeMode === 'tutor' && (
             <TutorChatPanel
               messages={messages}
               activeTopic={activeTopic}
               onSendMessage={handleSendMessage}
-              onClearChat={() => setMessages([createWelcomeMessage(activeTopic)])}
+              onClearChat={() => setMessages([])}
+              onSelectMode={setActiveMode}
+              onUploadNoteFile={(title, content) =>
+                handleAddNote({ title, topic: 'Uploaded File', content, isWeak: false })
+              }
+              onOpenMemoryBank={() => setIsBankOpen(true)}
             />
           )}
           {activeMode === 'concept' && (
