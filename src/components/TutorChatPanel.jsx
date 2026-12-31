@@ -95,6 +95,8 @@ export default function TutorChatPanel({
   onUploadNoteFile,
   isLight = false,
   isFastLimitReached = false,
+  onSwitchOffline,
+  onOpenSettings,
 }) {
   const [input, setInput] = useState('');
   const [isModeMenuOpen, setIsModeMenuOpen] = useState(false);
@@ -145,8 +147,24 @@ export default function TutorChatPanel({
   const promptBox = (
     <div className="w-full max-w-2xl mx-auto space-y-2">
       {isFastLimitReached && (
-        <div className="px-3.5 py-2 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs text-center">
-          Daily Fast (Online) limit reached. Reset usage in Settings or switch to <strong>Offline (Local Brain)</strong>.
+        <div className="px-3.5 py-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-200 text-xs flex flex-wrap items-center justify-between gap-2">
+          <span>Daily Fast (50/day) limit reached.</span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onSwitchOffline}
+              className="px-2.5 py-1 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-[11px] font-semibold cursor-pointer"
+            >
+              Switch to Offline
+            </button>
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-[11px] font-medium cursor-pointer"
+            >
+              Add BYOK Key
+            </button>
+          </div>
         </div>
       )}
       <form

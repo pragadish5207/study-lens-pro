@@ -20,7 +20,7 @@ import SettingsModal from './components/SettingsModal';
 import SeoHead from './components/SeoHead';
 import { ALL_BUILT_IN_TOPICS } from './data/subjectPacks';
 import { generateTutorReply } from './utils/tutorEngine';
-import { callFastOnlineChat } from './utils/onlineApi';
+import { callFastOnlineChat, getByokConfig } from './utils/onlineApi';
 import {
   loadNotes,
   saveNotes,
@@ -39,7 +39,11 @@ export default function App() {
   const [notes, setNotes] = useState(() => loadNotes());
   const [progress, setProgress] = useState(() => loadProgress());
   const [profile, setProfile] = useState(() => loadUserProfile());
-  const [fastUsage, setFastUsage] = useState(() => loadFastUsage());
+  const [hasByok, setHasByok] = useState(() => Boolean(getByokConfig().apiKey));
+  const [serverUsage, setServerUsage] = useState(() => {
+    const saved = loadFastUsage();
+    return { used: saved.requests || 0, limit: 50, remaining: Math.max(0, 50 - (saved.requests || 0)) };
+  });
 
   const [sessions, setSessions] = useState(() => {
     const saved = loadSessions();
@@ -100,8 +104,13 @@ export default function App() {
   }, [profile]);
 
   useEffect(() => {
-    saveFastUsage(fastUsage);
-  }, [fastUsage]);
+    saveFastUsage({
+      date: new Date().toISOString().slice(0, 10),
+      requests: serverUsage.used,
+      tokens: 0,
+      dailyCap: serverUsage.limit,
+    });
+  }, [serverUsage]);
 
   const updateCurrentSessionMessages = (updater) => {
     setSessions((prev) =>
@@ -187,7 +196,7 @@ export default function App() {
   };
 
   const isFastLimitReached =
-    aiMode === 'online' && fastUsage.requests >= (fastUsage.dailyCap || 50);
+    aiMode === 'online' && !hasByok && serverUsage.used >= (serverUsage.limit || 50);
 
   const handleSendMessage = async (text) => {
     if (isFastLimitReached) return;
@@ -197,31 +206,47 @@ export default function App() {
     updateCurrentSessionMessages(nextMessages);
 
     if (aiMode === 'online') {
-      const estPromptTokens = Math.ceil(text.length / 4);
       try {
-        const replyText = await callFastOnlineChat({
+        const res = await callFastOnlineChat({
           messages: nextMessages,
           activeTopic,
           customNotes: notes,
         });
-        const estReplyTokens = Math.ceil((replyText || '').length / 4);
-        setFastUsage((prev) => ({
-          ...prev,
-          requests: prev.requests + 1,
-          tokens: prev.tokens + estPromptTokens + estReplyTokens,
-        }));
+        if (!res.byok && typeof res.used === 'number') {
+          setServerUsage({
+            used: res.used,
+            limit: res.limit || 50,
+            remaining: res.remaining ?? Math.max(0, 50 - res.used),
+          });
+        }
         updateCurrentSessionMessages((prev) => [
           ...prev,
-          { id: `msg-a-${Date.now()}`, role: 'assistant', text: replyText },
+          { id: `msg-a-${Date.now()}`, role: 'assistant', text: res.reply },
         ]);
-      } catch {
+      } catch (err) {
+        if (err?.status === 429) {
+          setServerUsage({
+            used: err.limitData?.used || 50,
+            limit: err.limitData?.limit || 50,
+            remaining: 0,
+          });
+          updateCurrentSessionMessages((prev) => [
+            ...prev,
+            {
+              id: `msg-a-${Date.now()}`,
+              role: 'assistant',
+              text: `**Daily Fast (50/day) limit reached.** Switch to **Offline (Local Brain)** or add your own **BYOK Gemini API key** in Settings.`,
+            },
+          ]);
+          return;
+        }
         const fallback = generateTutorReply(text, activeTopic, notes);
         updateCurrentSessionMessages((prev) => [
           ...prev,
           {
             id: `msg-a-${Date.now()}`,
             role: 'assistant',
-            text: `**Fast (Online) endpoint not configured.** Open Settings to set \`/api/chat\` or an API key.\n\n---\n${fallback.text}`,
+            text: `**Fast (Online) unavailable** (${err?.message || 'endpoint not configured'}).\n\n---\n${fallback.text}`,
           },
         ]);
       }
@@ -433,6 +458,8 @@ export default function App() {
               }
               isLight={isLight}
               isFastLimitReached={isFastLimitReached}
+              onSwitchOffline={() => setAiMode('offline')}
+              onOpenSettings={() => setIsSettingsOpen(true)}
             />
           )}
           {activeMode === 'concept' && (
@@ -522,11 +549,8 @@ export default function App() {
         onClose={() => setIsSettingsOpen(false)}
         displayName={profile.displayName}
         onSaveProfile={setProfile}
-        fastUsage={fastUsage}
-        onUpdateDailyCap={(cap) => setFastUsage((prev) => ({ ...prev, dailyCap: cap }))}
-        onResetFastUsage={() =>
-          setFastUsage((prev) => ({ ...prev, requests: 0, tokens: 0 }))
-        }
+        serverUsage={serverUsage}
+        onByokChange={setHasByok}
       />
     </div>
   );

@@ -1,34 +1,66 @@
 import React, { useState } from 'react';
-import { X, User, Gauge, Globe, KeyRound, RotateCcw } from 'lucide-react';
-import { getOnlineConfig, saveOnlineConfig } from '../utils/onlineApi';
+import {
+  X,
+  User,
+  Gauge,
+  KeyRound,
+  Eye,
+  EyeOff,
+  CheckCircle2,
+  AlertTriangle,
+  Trash2,
+} from 'lucide-react';
+import {
+  getByokConfig,
+  saveByokConfig,
+  forgetByokKey,
+  testByokKey,
+} from '../utils/onlineApi';
 
 export default function SettingsModal({
   isOpen,
   onClose,
   displayName,
   onSaveProfile,
-  fastUsage,
-  onUpdateDailyCap,
-  onResetFastUsage,
+  serverUsage,
+  onByokChange,
 }) {
-  const initialOnline = getOnlineConfig();
+  const initialByok = getByokConfig();
   const [nameInput, setNameInput] = useState(displayName || 'Student');
-  const [dailyCapInput, setDailyCapInput] = useState(fastUsage?.dailyCap || 50);
-  const [endpoint, setEndpoint] = useState(initialOnline.endpoint);
-  const [apiKey, setApiKey] = useState(initialOnline.apiKey);
+  const [apiKey, setApiKey] = useState(initialByok.apiKey);
+  const [remember, setRemember] = useState(initialByok.remember);
+  const [showKey, setShowKey] = useState(false);
+  const [testStatus, setTestStatus] = useState(null); // { ok: boolean, message: string } | null
+  const [testing, setTesting] = useState(false);
 
   if (!isOpen) return null;
 
-  const pct = Math.min(
-    100,
-    Math.round(((fastUsage?.requests || 0) / Math.max(1, dailyCapInput)) * 100)
-  );
+  const hasByok = Boolean(apiKey.trim());
+  const used = serverUsage?.used || 0;
+  const limit = serverUsage?.limit || 50;
+  const pct = Math.min(100, Math.round((used / limit) * 100));
+
+  const handleTestKey = async () => {
+    setTesting(true);
+    setTestStatus(null);
+    const res = await testByokKey(apiKey);
+    setTestStatus(res);
+    setTesting(false);
+  };
+
+  const handleForgetKey = () => {
+    forgetByokKey();
+    setApiKey('');
+    setRemember(false);
+    setTestStatus(null);
+    onByokChange(false);
+  };
 
   const handleSave = (e) => {
     e.preventDefault();
     onSaveProfile({ displayName: nameInput });
-    onUpdateDailyCap(Math.max(1, Number(dailyCapInput) || 50));
-    saveOnlineConfig({ endpoint, apiKey });
+    saveByokConfig({ apiKey, remember });
+    onByokChange(Boolean(apiKey.trim()));
     onClose();
   };
 
@@ -69,83 +101,116 @@ export default function SettingsModal({
 
         {/* Usage & Limits */}
         <div className="space-y-2.5 pt-2 border-t border-zinc-800/80">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
-              <Gauge className="w-3.5 h-3.5 text-sky-400" />
-              Fast (Online) Usage & Limits
-            </h3>
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+            <Gauge className="w-3.5 h-3.5 text-sky-400" />
+            Usage & Limits (Fast Mode)
+          </h3>
+
+          {hasByok ? (
+            <div className="rounded-xl bg-emerald-950/30 border border-emerald-500/30 p-3 flex items-center gap-2 text-xs text-emerald-300">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>BYOK active — unlimited by app cap</span>
+            </div>
+          ) : (
+            <div className="rounded-xl bg-zinc-900/70 border border-zinc-800 p-3 space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-zinc-300">
+                  Shared Fast quota: <strong>{used} / {limit} today</strong>
+                </span>
+                <span className="text-zinc-400 text-[11px]">
+                  {Math.max(0, limit - used)} left
+                </span>
+              </div>
+              <div className="w-full h-1.5 rounded-full bg-zinc-800 overflow-hidden">
+                <div
+                  className={`h-full transition-all ${
+                    pct >= 100 ? 'bg-red-500' : 'bg-sky-500'
+                  }`}
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* API Key (BYOK) */}
+        <div className="space-y-2.5 pt-2 border-t border-zinc-800/80">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+            <KeyRound className="w-3.5 h-3.5 text-violet-400" />
+            API Key (BYOK)
+          </h3>
+          <p className="text-[11px] text-zinc-400 leading-relaxed">
+            Provide your own Gemini API key to bypass the 50/day shared cap. Stored in{' '}
+            <code className="text-zinc-300">sessionStorage</code> by default and never sent to our servers.
+          </p>
+
+          <div className="flex items-center gap-1.5">
+            <div className="relative flex-1">
+              <input
+                type={showKey ? 'text' : 'password'}
+                value={apiKey}
+                onChange={(e) => {
+                  setApiKey(e.target.value);
+                  setTestStatus(null);
+                }}
+                placeholder="AIza..."
+                className="w-full pl-3 pr-9 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-zinc-100 focus:outline-none focus:border-violet-500"
+              />
+              <button
+                type="button"
+                onClick={() => setShowKey((v) => !v)}
+                aria-label={showKey ? 'Hide key' : 'Show key'}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-200 cursor-pointer"
+              >
+                {showKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+              </button>
+            </div>
             <button
               type="button"
-              onClick={onResetFastUsage}
-              className="inline-flex items-center gap-1 text-[11px] text-zinc-400 hover:text-zinc-200 cursor-pointer"
+              onClick={handleTestKey}
+              disabled={!apiKey.trim() || testing}
+              className="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 text-xs text-zinc-200 font-medium cursor-pointer"
             >
-              <RotateCcw className="w-3 h-3" />
-              Reset Today
+              {testing ? 'Testing...' : 'Test key'}
             </button>
           </div>
 
-          <div className="rounded-xl bg-zinc-900/70 border border-zinc-800 p-3 space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-zinc-300">
-                Requests today: <strong>{fastUsage?.requests || 0}</strong> / {dailyCapInput}
-              </span>
-              <span className="text-zinc-400 font-mono text-[11px]">
-                ~{fastUsage?.tokens || 0} tokens
-              </span>
+          {testStatus && (
+            <div
+              className={`flex items-center gap-1.5 text-[11px] ${
+                testStatus.ok ? 'text-emerald-300' : 'text-red-300'
+              }`}
+            >
+              {testStatus.ok ? (
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+              ) : (
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+              )}
+              <span>{testStatus.message}</span>
             </div>
-            <div className="w-full h-1.5 rounded-full bg-zinc-800 overflow-hidden">
-              <div
-                className={`h-full transition-all ${
-                  pct >= 100 ? 'bg-red-500' : 'bg-sky-500'
-                }`}
-                style={{ width: `${pct}%` }}
+          )}
+
+          <div className="flex items-center justify-between pt-1">
+            <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={remember}
+                onChange={(e) => setRemember(e.target.checked)}
+                className="rounded border-zinc-600 bg-zinc-900 text-violet-500"
               />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs text-zinc-300 mb-1">
-              Daily Request Cap (soft UI limit)
+              Remember on this device
             </label>
-            <input
-              type="number"
-              min={1}
-              max={1000}
-              value={dailyCapInput}
-              onChange={(e) => setDailyCapInput(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-zinc-100 focus:outline-none focus:border-violet-500"
-            />
-          </div>
-        </div>
 
-        {/* Fast (Online) Endpoint */}
-        <div className="space-y-2.5 pt-2 border-t border-zinc-800/80">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
-            <Globe className="w-3.5 h-3.5 text-violet-400" />
-            Fast (Online) Endpoint
-          </h3>
-          <div>
-            <label className="block text-xs text-zinc-300 mb-1">Endpoint URL</label>
-            <input
-              type="text"
-              value={endpoint}
-              onChange={(e) => setEndpoint(e.target.value)}
-              placeholder="/api/chat"
-              className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-zinc-100 focus:outline-none focus:border-violet-500"
-            />
-          </div>
-          <div>
-            <label className="block text-xs text-zinc-300 mb-1 flex items-center gap-1">
-              <KeyRound className="w-3 h-3 text-zinc-400" />
-              Optional API Key
-            </label>
-            <input
-              type="password"
-              value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
-              placeholder="sk-..."
-              className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-zinc-100 focus:outline-none focus:border-violet-500"
-            />
+            {apiKey && (
+              <button
+                type="button"
+                onClick={handleForgetKey}
+                className="inline-flex items-center gap-1 text-xs text-red-400 hover:text-red-300 cursor-pointer"
+              >
+                <Trash2 className="w-3 h-3" />
+                Forget key
+              </button>
+            )}
           </div>
         </div>
 
