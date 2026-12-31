@@ -7,7 +7,6 @@ import {
   BookOpen,
   Dumbbell,
   GraduationCap,
-  BookMarked,
   Trash2,
   MessageSquare,
   FileText,
@@ -94,7 +93,7 @@ export default function TutorChatPanel({
   onSendMessage,
   onClearChat,
   onUploadNoteFile,
-  onOpenMemoryBank,
+  isLight = false,
 }) {
   const [input, setInput] = useState('');
   const [isModeMenuOpen, setIsModeMenuOpen] = useState(false);
@@ -142,18 +141,15 @@ export default function TutorChatPanel({
   const currentModeObj = MODE_OPTIONS.find((m) => m.id === activeMode) || MODE_OPTIONS[0];
   const CurrentModeIcon = currentModeObj.icon;
 
-  const starterChips = [
-    { label: 'Concept Guide', icon: BookOpen, action: () => onSelectMode('concept') },
-    { label: 'Practice Drill', icon: Dumbbell, action: () => onSelectMode('drills') },
-    { label: 'Mock Exam', icon: GraduationCap, action: () => onSelectMode('exam') },
-    { label: 'Memory Bank', icon: BookMarked, action: () => onOpenMemoryBank() },
-  ];
-
   const promptBox = (
-    <div className="w-full max-w-2xl mx-auto space-y-3">
+    <div className="w-full max-w-2xl mx-auto">
       <form
         onSubmit={handleSubmit}
-        className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-lg focus-within:border-violet-500/60 transition-colors relative"
+        className={`flex items-center gap-1.5 px-3 py-2 rounded-2xl border shadow-lg focus-within:border-violet-500/60 transition-colors relative ${
+          isLight
+            ? 'bg-white border-zinc-300 shadow-zinc-200/60'
+            : 'bg-zinc-900/80 border-zinc-800'
+        }`}
       >
         <input
           ref={fileInputRef}
@@ -166,7 +162,11 @@ export default function TutorChatPanel({
           type="button"
           onClick={() => fileInputRef.current?.click()}
           title="Attach .txt or .md notes"
-          className="p-2 rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-colors cursor-pointer"
+          className={`p-2 rounded-xl transition-colors cursor-pointer ${
+            isLight
+              ? 'text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100'
+              : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800'
+          }`}
         >
           <Paperclip className="w-4 h-4" />
         </button>
@@ -176,15 +176,23 @@ export default function TutorChatPanel({
           <button
             type="button"
             onClick={() => setIsModeMenuOpen((v) => !v)}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-zinc-800/80 hover:bg-zinc-800 border border-zinc-700/70 text-xs font-medium text-zinc-200 transition-colors cursor-pointer"
+            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
+              isLight
+                ? 'bg-zinc-100 hover:bg-zinc-200 border-zinc-300 text-zinc-800'
+                : 'bg-zinc-800/80 hover:bg-zinc-800 border-zinc-700/70 text-zinc-200'
+            }`}
           >
-            <CurrentModeIcon className="w-3.5 h-3.5 text-violet-400" />
+            <CurrentModeIcon className="w-3.5 h-3.5 text-violet-500" />
             <span className="hidden sm:inline">{currentModeObj.label}</span>
             <ChevronDown className="w-3 h-3 text-zinc-400" />
           </button>
 
           {isModeMenuOpen && (
-            <div className="absolute left-0 bottom-full mb-2 w-44 rounded-xl bg-zinc-900 border border-zinc-800 shadow-xl py-1 z-50">
+            <div
+              className={`absolute left-0 bottom-full mb-2 w-44 rounded-xl border shadow-xl py-1 z-50 ${
+                isLight ? 'bg-white border-zinc-200' : 'bg-zinc-900 border-zinc-800'
+              }`}
+            >
               {MODE_OPTIONS.map((mode) => {
                 const Icon = mode.icon;
                 const active = mode.id === activeMode;
@@ -198,11 +206,15 @@ export default function TutorChatPanel({
                     }}
                     className={`w-full flex items-center gap-2 px-3 py-2 text-xs text-left transition-colors cursor-pointer ${
                       active
-                        ? 'bg-violet-600/20 text-violet-200 font-medium'
+                        ? isLight
+                          ? 'bg-violet-50 text-violet-700 font-medium'
+                          : 'bg-violet-600/20 text-violet-200 font-medium'
+                        : isLight
+                        ? 'text-zinc-700 hover:bg-zinc-100'
                         : 'text-zinc-300 hover:bg-zinc-800'
                     }`}
                   >
-                    <Icon className="w-3.5 h-3.5 text-violet-400" />
+                    <Icon className="w-3.5 h-3.5 text-violet-500" />
                     {mode.label}
                   </button>
                 );
@@ -216,7 +228,11 @@ export default function TutorChatPanel({
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Ask a topic, paste notes, or generate a mock exam..."
-          className="flex-1 bg-transparent text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none py-1.5 px-1"
+          className={`flex-1 bg-transparent text-sm focus:outline-none py-1.5 px-1 ${
+            isLight
+              ? 'text-zinc-900 placeholder-zinc-500'
+              : 'text-zinc-100 placeholder-zinc-500'
+          }`}
         />
 
         <button
@@ -228,23 +244,6 @@ export default function TutorChatPanel({
           <Send className="w-4 h-4" />
         </button>
       </form>
-
-      <div className="flex flex-wrap items-center justify-center gap-2">
-        {starterChips.map((chip) => {
-          const Icon = chip.icon;
-          return (
-            <button
-              key={chip.label}
-              type="button"
-              onClick={chip.action}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-zinc-900/70 hover:bg-zinc-800 border border-zinc-800/80 text-xs text-zinc-300 hover:text-white transition-colors cursor-pointer"
-            >
-              <Icon className="w-3.5 h-3.5 text-violet-400" />
-              {chip.label}
-            </button>
-          );
-        })}
-      </div>
     </div>
   );
 
@@ -254,10 +253,18 @@ export default function TutorChatPanel({
       <div className="flex flex-col items-center justify-center h-full px-4 sm:px-6 py-12">
         <div className="w-full max-w-2xl text-center space-y-6">
           <div className="space-y-2">
-            <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight bg-gradient-to-r from-zinc-100 via-violet-200 to-sky-300 bg-clip-text text-transparent">
+            <h1
+              className={`text-3xl sm:text-4xl font-semibold tracking-tight bg-clip-text text-transparent ${
+                isLight
+                  ? 'bg-gradient-to-r from-zinc-900 via-indigo-700 to-violet-700'
+                  : 'bg-gradient-to-r from-zinc-100 via-violet-200 to-sky-300'
+              }`}
+            >
               {welcome.headline}
             </h1>
-            <p className="text-xs sm:text-sm text-zinc-400">{welcome.subtitle}</p>
+            <p className={`text-xs sm:text-sm ${isLight ? 'text-zinc-600' : 'text-zinc-400'}`}>
+              {welcome.subtitle}
+            </p>
           </div>
 
           {promptBox}

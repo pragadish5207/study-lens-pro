@@ -298,6 +298,7 @@ export default function App() {
           <div className="fixed inset-y-0 left-0 z-40 md:static md:z-auto flex h-full">
             <KnowledgeBank
               notes={notes}
+              isLight={isLight}
               onAddNote={handleAddNote}
               onToggleWeak={(id) =>
                 setNotes((prev) =>
@@ -335,7 +336,7 @@ export default function App() {
               onUploadNoteFile={(title, content) =>
                 handleAddNote({ title, topic: 'Uploaded File', content, isWeak: false })
               }
-              onOpenMemoryBank={() => setIsBankOpen(true)}
+              isLight={isLight}
             />
           )}
           {activeMode === 'concept' && (

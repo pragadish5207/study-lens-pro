@@ -17,6 +17,7 @@ export default function KnowledgeBank({
   onDeleteNote,
   onClearAll,
   onExportJSON,
+  isLight = false,
 }) {
   const [activeTab, setActiveTab] = useState('notes'); // 'notes' | 'weak'
   const [title, setTitle] = useState('');
@@ -80,14 +81,26 @@ export default function KnowledgeBank({
   };
 
   return (
-    <aside className="flex flex-col h-full bg-zinc-950/95 border-r border-zinc-800/60 w-72 sm:w-80 shrink-0">
+    <aside
+      className={`flex flex-col h-full border-r w-72 sm:w-80 shrink-0 transition-colors ${
+        isLight
+          ? 'bg-zinc-50 border-zinc-200 text-zinc-900'
+          : 'bg-zinc-950/95 border-zinc-800/60 text-zinc-100'
+      }`}
+    >
       {/* Header */}
-      <div className="px-4 py-3.5 border-b border-zinc-800/60 flex items-center justify-between gap-2">
+      <div
+        className={`px-4 py-3.5 border-b flex items-center justify-between gap-2 ${
+          isLight ? 'border-zinc-200' : 'border-zinc-800/60'
+        }`}
+      >
         <div className="flex items-center gap-2">
-          <BookMarked className="w-4 h-4 text-violet-400" />
+          <BookMarked className="w-4 h-4 text-violet-500" />
           <div>
-            <h2 className="text-sm font-semibold text-zinc-100">Knowledge Bank</h2>
-            <p className="text-[11px] text-zinc-400">
+            <h2 className={`text-sm font-semibold ${isLight ? 'text-zinc-900' : 'text-zinc-100'}`}>
+              Knowledge Bank
+            </h2>
+            <p className={`text-[11px] ${isLight ? 'text-zinc-600' : 'text-zinc-400'}`}>
               {notes.length} {notes.length === 1 ? 'note' : 'notes'} · {weakNotes.length} weak
             </p>
           </div>
