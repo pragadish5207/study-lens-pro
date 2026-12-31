@@ -16,8 +16,6 @@ import {
   saveByokConfig,
   forgetByokKey,
   testByokKey,
-  getDevKey,
-  saveDevKey,
 } from '../utils/onlineApi';
 import {
   renderGoogleButton,
@@ -42,8 +40,6 @@ export default function SettingsModal({
   const [showKey, setShowKey] = useState(false);
   const [testStatus, setTestStatus] = useState(null); // { ok: boolean, message: string } | null
   const [testing, setTesting] = useState(false);
-  const [devKey, setDevKey] = useState(() => getDevKey());
-  const [showDevBypass, setShowDevBypass] = useState(false);
   const [authError, setAuthError] = useState('');
   const googleBtnRef = useRef(null);
 
@@ -103,7 +99,6 @@ export default function SettingsModal({
     e.preventDefault();
     onSaveProfile({ displayName: nameInput });
     saveByokConfig({ apiKey, remember });
-    saveDevKey(devKey);
     onByokChange(Boolean(apiKey.trim()));
     onClose();
   };
@@ -297,31 +292,6 @@ export default function SettingsModal({
               </button>
             )}
           </div>
-        </div>
-
-        {/* Developer Bypass (collapsed by default) */}
-        <div className="pt-1">
-          <button
-            type="button"
-            onClick={() => setShowDevBypass((v) => !v)}
-            className="text-[11px] text-zinc-500 hover:text-zinc-300 underline underline-offset-2 cursor-pointer"
-          >
-            {showDevBypass ? 'Hide Developer Bypass' : 'Developer Bypass'}
-          </button>
-          {showDevBypass && (
-            <div className="mt-2 space-y-1.5">
-              <input
-                type="password"
-                value={devKey}
-                onChange={(e) => setDevKey(e.target.value)}
-                placeholder="Enter DEV_BYPASS_SECRET (sessionStorage only)"
-                className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-zinc-100 focus:outline-none focus:border-violet-500"
-              />
-              <p className="text-[10px] text-zinc-500">
-                Sent as <code>X-SLP-Dev-Key</code> header to skip the 50/day limit while testing.
-              </p>
-            </div>
-          )}
         </div>
 
         {/* Legal & Rules */}

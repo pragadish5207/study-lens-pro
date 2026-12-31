@@ -137,15 +137,6 @@ export default async function handler(req, res) {
     }
   }
 
-  // Secondary fallback: DEV_BYPASS_SECRET via X-SLP-Dev-Key
-  const devBypassSecret = process.env.DEV_BYPASS_SECRET;
-  const providedDevKey = req.headers['x-slp-dev-key'];
-  const isDevBypass =
-    Boolean(devBypassSecret) &&
-    typeof providedDevKey === 'string' &&
-    providedDevKey.length > 0 &&
-    providedDevKey === devBypassSecret;
-
   // Optional Google Sign-In verification (never trust email/id from req.body)
   const authHeader = req.headers.authorization || '';
   const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
@@ -157,7 +148,7 @@ export default async function handler(req, res) {
   const hourBucket = getHourBucket();
   const resetAt = getNextUtcHourIso();
 
-  if (isDevBypass || (verifiedUser && isAdminEmail(verifiedUser.email))) {
+  if (verifiedUser && isAdminEmail(verifiedUser.email)) {
     tier = 'admin';
     limit = null;
     skipLimit = true;
