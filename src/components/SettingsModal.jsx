@@ -48,10 +48,14 @@ export default function SettingsModal({
   const googleBtnRef = useRef(null);
 
   useEffect(() => {
-    if (!isOpen || googleAuth || !googleBtnRef.current) return;
+    const container = googleBtnRef.current;
+    if (!isOpen || googleAuth || !container) {
+      if (container) container.innerHTML = '';
+      return;
+    }
     setAuthError('');
     renderGoogleButton(
-      googleBtnRef.current,
+      container,
       (auth) => {
         setAuthError('');
         onGoogleAuthChange?.(auth);
@@ -60,6 +64,9 @@ export default function SettingsModal({
         setAuthError(msg || 'Could not start Google Sign-In.');
       }
     );
+    return () => {
+      container.innerHTML = '';
+    };
   }, [isOpen, googleAuth, onGoogleAuthChange]);
 
   if (!isOpen) return null;
