@@ -311,6 +311,13 @@ export default function TutorChatPanel({
           <Send className="w-4 h-4" />
         </button>
       </form>
+      <p
+        className={`text-center text-xs ${
+          isLight ? 'text-zinc-500' : 'text-zinc-500'
+        }`}
+      >
+        Study-Lens Pro is AI and can make mistakes. Double-check important formulas and facts.
+      </p>
     </div>
   );
 

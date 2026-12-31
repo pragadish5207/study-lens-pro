@@ -17,6 +17,7 @@ import PracticeDrillsView from './components/PracticeDrillsView';
 import MockExamView from './components/MockExamView';
 import OfflineBrainDrawer from './components/OfflineBrainDrawer';
 import SettingsModal from './components/SettingsModal';
+import LegalModal from './components/LegalModal';
 import SeoHead from './components/SeoHead';
 import { ALL_BUILT_IN_TOPICS } from './data/subjectPacks';
 import { generateTutorReply } from './utils/tutorEngine';
@@ -63,6 +64,14 @@ export default function App() {
   );
   const [isMemoryDrawerOpen, setIsMemoryDrawerOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [legalModalTab, setLegalModalTab] = useState(null);
+  const [showRulesReminder, setShowRulesReminder] = useState(() => {
+    try {
+      return !localStorage.getItem('slp_rules_ack_v1');
+    } catch {
+      return false;
+    }
+  });
   const [theme, setTheme] = useState('dark');
 
   // Hybrid AI Engine State
@@ -556,7 +565,52 @@ export default function App() {
         onSaveProfile={setProfile}
         serverUsage={serverUsage}
         onByokChange={setHasByok}
+        onOpenLegal={(tab) => setLegalModalTab(tab)}
       />
+
+      <LegalModal
+        isOpen={Boolean(legalModalTab)}
+        initialTab={legalModalTab || 'privacy'}
+        onClose={() => setLegalModalTab(null)}
+      />
+
+      {showRulesReminder && (
+        <div className="fixed inset-0 z-[55] flex items-center justify-center bg-black/65 backdrop-blur-xs p-4">
+          <div className="w-full max-w-md rounded-2xl bg-zinc-950 border border-zinc-800 p-5 space-y-4 shadow-2xl">
+            <div className="space-y-2">
+              <h2 className="text-base font-bold text-zinc-100">Welcome to Study-Lens Pro</h2>
+              <p className="text-xs leading-relaxed text-zinc-400">
+                Before you start, please take a quick look at our Privacy Policy, Terms &amp; Conditions, and Usage Rules (including the 50/day Fast Mode (Online Mode) limit and Offline Mode (Privacy Mode)).
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setLegalModalTab('privacy');
+                }}
+                className="px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 text-xs font-medium cursor-pointer"
+              >
+                Read Rules &amp; Privacy
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  try {
+                    localStorage.setItem('slp_rules_ack_v1', 'true');
+                  } catch {
+                    // Ignore storage errors
+                  }
+                  setShowRulesReminder(false);
+                }}
+                className="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold cursor-pointer"
+              >
+                Got it
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

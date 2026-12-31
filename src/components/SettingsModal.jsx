@@ -24,6 +24,7 @@ export default function SettingsModal({
   onSaveProfile,
   serverUsage,
   onByokChange,
+  onOpenLegal,
 }) {
   const initialByok = getByokConfig();
   const [nameInput, setNameInput] = useState(displayName || 'Student');
@@ -211,6 +212,30 @@ export default function SettingsModal({
                 Forget key
               </button>
             )}
+          </div>
+        </div>
+
+        {/* Legal & Rules */}
+        <div className="space-y-2 pt-2 border-t border-zinc-800/80">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+            Legal &amp; Rules
+          </h3>
+          <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs">
+            {[
+              { id: 'privacy', label: 'Privacy Policy' },
+              { id: 'terms', label: 'Terms & Conditions' },
+              { id: 'rules', label: 'Usage Rules & Violations' },
+              { id: 'contact', label: 'AI Disclaimer & Contact' },
+            ].map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onOpenLegal?.(item.id)}
+                className="text-zinc-300 hover:text-violet-300 underline underline-offset-2 cursor-pointer"
+              >
+                {item.label}
+              </button>
+            ))}
           </div>
         </div>
 
