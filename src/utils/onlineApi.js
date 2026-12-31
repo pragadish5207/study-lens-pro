@@ -1,5 +1,24 @@
 const BYOK_KEY_STORAGE = 'study_lens_byok_key_v1';
 const BYOK_REMEMBER_STORAGE = 'study_lens_byok_remember_v1';
+const DEV_KEY_STORAGE = 'study_lens_dev_key_v1';
+
+export function getDevKey() {
+  try {
+    return sessionStorage.getItem(DEV_KEY_STORAGE) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function saveDevKey(devKey) {
+  try {
+    const clean = (devKey || '').trim();
+    if (clean) sessionStorage.setItem(DEV_KEY_STORAGE, clean);
+    else sessionStorage.removeItem(DEV_KEY_STORAGE);
+  } catch {
+    // Ignore
+  }
+}
 
 export function getByokConfig() {
   try {
@@ -123,9 +142,13 @@ export async function callFastOnlineChat({ messages, activeTopic, customNotes })
   }
 
   // 2. Shared/Demo Server Route (/api/fast-chat) with 50/day Redis limit
+  const devKey = getDevKey();
+  const headers = { 'Content-Type': 'application/json' };
+  if (devKey) headers['X-SLP-Dev-Key'] = devKey;
+
   const res = await fetch('/api/fast-chat', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify({
       messages: [
         { role: 'system', content: systemPrompt },

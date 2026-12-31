@@ -97,6 +97,14 @@ export default async function handler(req, res) {
     }
   }
 
+  const devBypassSecret = process.env.DEV_BYPASS_SECRET;
+  const providedDevKey = req.headers['x-slp-dev-key'];
+  const isDevBypass =
+    Boolean(devBypassSecret) &&
+    typeof providedDevKey === 'string' &&
+    providedDevKey.length > 0 &&
+    providedDevKey === devBypassSecret;
+
   const ip = getClientIp(req);
   const identifier = uid || ip;
   const today = new Date().toISOString().slice(0, 10);
@@ -104,18 +112,20 @@ export default async function handler(req, res) {
   const resetAt = getNextUtcMidnightIso();
 
   let used = 0;
-  try {
-    const result = await incrementRedisCounter(redisKey);
-    used = result.used;
-  } catch (err) {
-    return res.status(500).json({ error: err.message || 'Rate limiter unavailable' });
+  if (!isDevBypass) {
+    try {
+      const result = await incrementRedisCounter(redisKey);
+      used = result.used;
+    } catch (err) {
+      return res.status(500).json({ error: err.message || 'Rate limiter unavailable' });
+    }
   }
 
   if (setCookieHeader) {
     res.setHeader('Set-Cookie', setCookieHeader);
   }
 
-  if (used > DAILY_LIMIT) {
+  if (!isDevBypass && used > DAILY_LIMIT) {
     res.setHeader('X-RateLimit-Limit', String(DAILY_LIMIT));
     res.setHeader('X-RateLimit-Used', String(DAILY_LIMIT));
     res.setHeader('X-RateLimit-Remaining', '0');
@@ -127,7 +137,7 @@ export default async function handler(req, res) {
     });
   }
 
-  const remaining = Math.max(0, DAILY_LIMIT - used);
+  const remaining = isDevBypass ? DAILY_LIMIT : Math.max(0, DAILY_LIMIT - used);
   res.setHeader('X-RateLimit-Limit', String(DAILY_LIMIT));
   res.setHeader('X-RateLimit-Used', String(used));
   res.setHeader('X-RateLimit-Remaining', String(remaining));

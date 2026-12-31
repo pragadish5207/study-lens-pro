@@ -1,5 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { BookOpen, ArrowRight, CheckCircle2, XCircle, Lightbulb } from 'lucide-react';
+import {
+  BookOpen,
+  ArrowRight,
+  CheckCircle2,
+  XCircle,
+  Lightbulb,
+  FileText,
+  Copy,
+  Check,
+  Printer,
+} from 'lucide-react';
 
 export default function ConceptGuideView({
   activeTopic,
@@ -9,10 +19,14 @@ export default function ConceptGuideView({
 }) {
   const [selectedOption, setSelectedOption] = useState(null);
   const [checked, setChecked] = useState(false);
+  const [showCheatSheet, setShowCheatSheet] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     setSelectedOption(null);
     setChecked(false);
+    setShowCheatSheet(false);
+    setCopied(false);
   }, [activeTopic?.id]);
 
   if (!activeTopic) return null;
@@ -20,8 +34,33 @@ export default function ConceptGuideView({
   const check = activeTopic.understandingCheck;
   const isCorrect = selectedOption === check?.correctIndex;
 
+  const handleCopySheet = async () => {
+    const text = [
+      `${activeTopic.title} (${activeTopic.subject})`,
+      '',
+      'SUMMARY:',
+      activeTopic.summary || '',
+      '',
+      'FORMULAS:',
+      ...(activeTopic.formulas || ['No formulas listed']),
+      '',
+      'KEY TERMS:',
+      ...(activeTopic.keyTerms || []).map((t) => `- ${t.term}: ${t.definition}`),
+    ].join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Ignore clipboard errors
+    }
+  };
+
   return (
-    <div className="p-6 max-w-3xl mx-auto space-y-6">
+    <div
+      className="p-6 max-w-3xl mx-auto space-y-6"
+      style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+    >
       <div className="rounded-2xl bg-zinc-900/70 border border-zinc-800 p-6 space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-zinc-800 pb-4">
           <div>
@@ -30,13 +69,25 @@ export default function ConceptGuideView({
             </span>
             <h1 className="text-2xl font-bold text-zinc-100">{activeTopic.title}</h1>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {isCompleted && (
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 text-xs font-medium">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 Completed
               </span>
             )}
+            <button
+              type="button"
+              onClick={() => setShowCheatSheet((v) => !v)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
+                showCheatSheet
+                  ? 'bg-violet-600/20 border-violet-500/50 text-violet-200'
+                  : 'bg-zinc-900 hover:bg-zinc-800 border-zinc-700 text-zinc-200'
+              }`}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              {showCheatSheet ? 'Study View' : 'Cheat Sheet'}
+            </button>
             <button
               type="button"
               onClick={onNextTopic}
@@ -47,6 +98,46 @@ export default function ConceptGuideView({
             </button>
           </div>
         </div>
+
+        {showCheatSheet && (
+          <div className="rounded-xl bg-zinc-950 border border-zinc-800 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/80 pb-2.5">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-violet-300">
+                Single-Page Cheat Sheet
+              </h3>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleCopySheet}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[11px] font-medium cursor-pointer"
+                >
+                  {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                  {copied ? 'Copied!' : 'Copy Sheet'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-[11px] font-medium cursor-pointer"
+                >
+                  <Printer className="w-3 h-3" />
+                  Print
+                </button>
+              </div>
+            </div>
+            {activeTopic.formulas?.length > 0 && (
+              <ul className="space-y-1.5">
+                {activeTopic.formulas.map((f, i) => (
+                  <li
+                    key={i}
+                    className="px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 font-mono text-xs text-emerald-300"
+                  >
+                    {f}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
 
         {/* Fresher-friendly breakdown */}
         <div className="space-y-2">
