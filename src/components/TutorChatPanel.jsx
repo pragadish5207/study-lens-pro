@@ -308,7 +308,17 @@ export default function TutorChatPanel({
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask a topic, paste notes, or generate a mock exam..."
+          placeholder={
+            activeMode === 'concept'
+              ? 'Ask a topic for Concept Mode…'
+              : activeMode === 'drills'
+              ? 'Ask a topic to practice one sum at a time…'
+              : activeMode === 'cheatsheet'
+              ? 'Ask a topic for a Cheat Sheet…'
+              : activeMode === 'exam'
+              ? 'Ask a topic for a Mock Exam…'
+              : 'Ask a topic, paste notes, or generate a mock exam...'
+          }
           className={`flex-1 bg-transparent text-sm focus:outline-none py-1.5 px-1 ${
             isLight
               ? 'text-zinc-900 placeholder-zinc-500'

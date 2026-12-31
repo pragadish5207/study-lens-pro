@@ -5,16 +5,11 @@ import {
   Settings,
   Sun,
   Moon,
-  ArrowLeft,
   X,
 } from 'lucide-react';
 import ChatSidebar from './components/ChatSidebar';
 import KnowledgeBank from './components/KnowledgeBank';
 import TutorChatPanel from './components/TutorChatPanel';
-import ConceptGuideView from './components/ConceptGuideView';
-import CheatSheetView from './components/CheatSheetView';
-import PracticeDrillsView from './components/PracticeDrillsView';
-import MockExamView from './components/MockExamView';
 import OfflineBrainDrawer from './components/OfflineBrainDrawer';
 import SettingsModal from './components/SettingsModal';
 import LegalModal from './components/LegalModal';
@@ -29,8 +24,6 @@ import {
   saveNotes,
   loadSessions,
   saveSessions,
-  loadProgress,
-  saveProgress,
   loadUserProfile,
   saveUserProfile,
   loadFastUsage,
@@ -40,7 +33,6 @@ import {
 
 export default function App() {
   const [notes, setNotes] = useState(() => loadNotes());
-  const [progress, setProgress] = useState(() => loadProgress());
   const [profile, setProfile] = useState(() => loadUserProfile());
   const [hasByok, setHasByok] = useState(() => Boolean(getByokConfig().apiKey));
   const [googleAuth, setGoogleAuth] = useState(() => getGoogleAuth());
@@ -113,10 +105,6 @@ export default function App() {
   useEffect(() => {
     saveSessions(sessions);
   }, [sessions]);
-
-  useEffect(() => {
-    saveProgress(progress);
-  }, [progress]);
 
   useEffect(() => {
     saveUserProfile(profile);
@@ -206,12 +194,6 @@ export default function App() {
     engineRef.current = null;
     setEngineStatus('idle');
     setProgressInfo({ progress: 0, text: '' });
-  };
-
-  const handleNextTopic = () => {
-    const idx = ALL_BUILT_IN_TOPICS.findIndex((t) => t.id === activeTopicId);
-    const next = ALL_BUILT_IN_TOPICS[(idx + 1) % ALL_BUILT_IN_TOPICS.length];
-    setActiveTopicId(next.id);
   };
 
   const isUnlimitedTier = serverUsage.tier === 'admin' || serverUsage.limit === null;
@@ -463,83 +445,30 @@ export default function App() {
         )}
 
         <main className="flex-1 overflow-y-auto">
-          {activeMode !== 'tutor' && (
-            <div className="px-6 pt-4">
-              <button
-                type="button"
-                onClick={() => setActiveMode('tutor')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs text-zinc-300 cursor-pointer"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                Back to Tutor
-              </button>
-            </div>
-          )}
-
-          {activeMode === 'tutor' && (
-            <TutorChatPanel
-              messages={messages}
-              activeMode={activeMode}
-              onSelectMode={setActiveMode}
-              onSendMessage={handleSendMessage}
-              onClearChat={handleNewChat}
-              onUploadNoteFile={(title, content) =>
-                handleAddNote({ title, topic: 'Uploaded File', content, isWeak: false })
-              }
-              isLight={isLight}
-              aiMode={aiMode}
-              isOfflineReady={engineStatus === 'ready'}
-              isFastLimitReached={isFastLimitReached}
-              isFastLimitBlocked={
-                !hasByok &&
-                !isUnlimitedTier &&
-                serverUsage.used >= (serverUsage.limit || (googleAuth ? 50 : 20))
-              }
-              isGuest={!googleAuth}
-              onDownloadOffline={() => setIsOfflineDrawerOpen(true)}
-              onSwitchFast={() => setAiMode('online')}
-              onSwitchOffline={() => setAiMode('offline')}
-              onOpenSettings={() => setIsSettingsOpen(true)}
-            />
-          )}
-          {activeMode === 'concept' && (
-            <ConceptGuideView
-              activeTopic={activeTopic}
-              onNextTopic={handleNextTopic}
-              onMarkComplete={(topicId) =>
-                setProgress((prev) => ({
-                  ...prev,
-                  completedTopics: prev.completedTopics.includes(topicId)
-                    ? prev.completedTopics
-                    : [...prev.completedTopics, topicId],
-                }))
-              }
-              isCompleted={progress.completedTopics.includes(activeTopic.id)}
-            />
-          )}
-          {activeMode === 'drills' && (
-            <PracticeDrillsView
-              activeTopic={activeTopic}
-              unlockedLevel={progress.unlockedDrills[activeTopic.id] || 0}
-              onUnlockLevel={(topicId, level) =>
-                setProgress((prev) => ({
-                  ...prev,
-                  unlockedDrills: {
-                    ...prev.unlockedDrills,
-                    [topicId]: Math.max(prev.unlockedDrills[topicId] || 0, level),
-                  },
-                }))
-              }
-            />
-          )}
-          {activeMode === 'cheatsheet' && <CheatSheetView activeTopic={activeTopic} />}
-          {activeMode === 'exam' && (
-            <MockExamView
-              builtInTopics={ALL_BUILT_IN_TOPICS}
-              customNotes={notes}
-              onSaveMistakeToWeakBank={handleAddNote}
-            />
-          )}
+          <TutorChatPanel
+            messages={messages}
+            activeMode={activeMode}
+            onSelectMode={setActiveMode}
+            onSendMessage={handleSendMessage}
+            onClearChat={handleNewChat}
+            onUploadNoteFile={(title, content) =>
+              handleAddNote({ title, topic: 'Uploaded File', content, isWeak: false })
+            }
+            isLight={isLight}
+            aiMode={aiMode}
+            isOfflineReady={engineStatus === 'ready'}
+            isFastLimitReached={isFastLimitReached}
+            isFastLimitBlocked={
+              !hasByok &&
+              !isUnlimitedTier &&
+              serverUsage.used >= (serverUsage.limit || (googleAuth ? 50 : 20))
+            }
+            isGuest={!googleAuth}
+            onDownloadOffline={() => setIsOfflineDrawerOpen(true)}
+            onSwitchFast={() => setAiMode('online')}
+            onSwitchOffline={() => setAiMode('offline')}
+            onOpenSettings={() => setIsSettingsOpen(true)}
+          />
         </main>
       </div>
 
