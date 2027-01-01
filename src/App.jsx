@@ -564,7 +564,7 @@ export default function App() {
             <div className="space-y-2">
               <h2 className="text-base font-bold text-zinc-100">Welcome to Study-Lens Pro</h2>
               <p className="text-xs leading-relaxed text-zinc-400">
-                Before you start, please take a quick look at our Privacy Policy, Terms &amp; Conditions, and Usage Rules (including the 50/day Fast Mode (Online Mode) limit and Offline Mode (Privacy Mode)).
+                Before you start, please take a quick look at our Privacy Policy, Terms &amp; Conditions, and Usage Rules (including the hourly Fast Mode (Online Mode) limits: 20/hr Guest, 50/hr Signed-in, and Offline Mode (Privacy Mode)).
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">

@@ -220,7 +220,7 @@ export default function SettingsModal({
             API Key (BYOK)
           </h3>
           <p className="text-[11px] text-zinc-400 leading-relaxed">
-            Provide your own Gemini API key to bypass the 50/day shared cap. Stored in{' '}
+            Provide your own Gemini API key to bypass the 50/hr shared cap. Stored in{' '}
             <code className="text-zinc-300">sessionStorage</code> by default and never sent to our servers.
           </p>
 

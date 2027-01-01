@@ -225,7 +225,7 @@ export default function TutorChatPanel({
               type="button"
               disabled={isFastLimitBlocked}
               onClick={onSwitchFast}
-              title={isFastLimitBlocked ? 'Daily 50/day Fast Mode limit reached' : undefined}
+              title={isFastLimitBlocked ? 'Hourly Fast Mode limit reached' : undefined}
               className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors ${
                 isFastLimitBlocked
                   ? 'opacity-40 cursor-not-allowed bg-zinc-800 text-zinc-400'

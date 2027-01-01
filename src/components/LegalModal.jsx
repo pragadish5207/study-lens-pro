@@ -35,7 +35,9 @@ export default function LegalModal({ isOpen, initialTab = 'privacy', onClose }) 
             </button>
             <div>
               <h2 className="text-sm font-bold text-zinc-100">Legal &amp; Rules</h2>
-              <p className="text-[11px] text-zinc-400">Effective date: December 31, 2026</p>
+              <p className="text-[11px] text-zinc-400">
+                Study-Lens Pro · Last updated: January 1, 2027
+              </p>
             </div>
           </div>
           <button
@@ -79,29 +81,56 @@ export default function LegalModal({ isOpen, initialTab = 'privacy', onClose }) 
           {activeTab === 'privacy' && (
             <div className="space-y-4">
               <h3 className="text-base font-semibold text-zinc-100">Privacy Policy</h3>
+              <p className="text-zinc-400">
+                This notice applies to <strong className="text-zinc-200">Study-Lens Pro</strong> (
+                <a
+                  href="https://study-lens-pro.vercel.app"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-violet-400 hover:text-violet-300 underline"
+                >
+                  https://study-lens-pro.vercel.app
+                </a>
+                ), operated by Pragadishwar.
+              </p>
               <div className="space-y-3">
+                <div className="p-3.5 rounded-xl bg-zinc-900/60 border border-zinc-800/80">
+                  <p className="font-semibold text-zinc-100 mb-1">Data Collected &amp; Processed</p>
+                  <ul className="list-disc pl-4 space-y-1 text-zinc-400">
+                    <li>
+                      <strong className="text-zinc-200">Google OAuth (optional):</strong> If you sign in with Google, we process your basic profile details (name, email, avatar) and verify your ID token server-side to apply your account tier (50/hr or Admin allowlist via <code className="text-zinc-200">ADMIN_EMAILS</code>).
+                    </li>
+                    <li>
+                      <strong className="text-zinc-200">Chat Prompts &amp; Study Modes:</strong> In Fast Mode (Online Mode), prompts and selected study mode are sent to <code className="text-zinc-200">/api/fast-chat</code> and forwarded to Google Gemini (<code className="text-zinc-200">gemini-3.5-flash-lite</code>).
+                    </li>
+                    <li>
+                      <strong className="text-zinc-200">Rate-Limit &amp; Usage Counters:</strong> Hourly counters are stored in Upstash Redis (keyed by verified Google <code className="text-zinc-200">sub</code> for signed-in users, or signed cookie / IP fallback for guests). Prompt text is not stored in Redis.
+                    </li>
+                  </ul>
+                </div>
+                <div className="p-3.5 rounded-xl bg-zinc-900/60 border border-zinc-800/80">
+                  <p className="font-semibold text-zinc-100 mb-1">BYOK (Bring Your Own Key) Storage</p>
+                  <p className="text-zinc-400">
+                    User-provided Gemini API keys are stored in your browser (<code className="text-zinc-200">sessionStorage</code> by default, or <code className="text-zinc-200">localStorage</code> only if &ldquo;Remember on this device&rdquo; is checked). BYOK requests go directly from your browser to Google and are never sent to Study-Lens Pro servers for shared quota tracking.
+                  </p>
+                </div>
                 <div className="p-3.5 rounded-xl bg-zinc-900/60 border border-zinc-800/80">
                   <p className="font-semibold text-zinc-100 mb-1">Offline Mode (Privacy Mode)</p>
                   <p className="text-zinc-400">
-                    Notes, chat history, Memory Bank, mock exams, and downloaded local models stay on your device. Nothing is sent to external servers in this mode.
+                    Notes, chat history, Memory Bank, and downloaded local WebLLM models stay on your device in local browser storage. Nothing is sent to external servers while using Offline Mode.
                   </p>
                 </div>
                 <div className="p-3.5 rounded-xl bg-zinc-900/60 border border-zinc-800/80">
-                  <p className="font-semibold text-zinc-100 mb-1">Fast Mode (Online Mode)</p>
+                  <p className="font-semibold text-zinc-100 mb-1">Your Data Rights &amp; Alignment</p>
                   <p className="text-zinc-400">
-                    Prompts go through our Vercel serverless backend (<code className="text-zinc-200">api/fast-chat.js</code>) to the Google Gemini API (<code className="text-zinc-200">gemini-3.5-flash-lite</code>).
-                  </p>
-                </div>
-                <div className="p-3.5 rounded-xl bg-zinc-900/60 border border-zinc-800/80">
-                  <p className="font-semibold text-zinc-100 mb-1">Optional Google Sign-In &amp; Rate-Limit Tracking</p>
-                  <p className="text-zinc-400">
-                    Google Sign-In is optional. If used, we verify your Google ID token on our server and store only an hourly counter keyed to your Google account ID (<code className="text-zinc-200">sub</code>) in Upstash Redis. For guests, we use an anonymous signed cookie ID (with IP fallback). No prompt contents are saved in Redis.
-                  </p>
-                </div>
-                <div className="p-3.5 rounded-xl bg-zinc-900/60 border border-zinc-800/80">
-                  <p className="font-semibold text-zinc-100 mb-1">BYOK Keys</p>
-                  <p className="text-zinc-400">
-                    User-provided Gemini API keys are stored in your browser (<code className="text-zinc-200">sessionStorage</code> by default, or <code className="text-zinc-200">localStorage</code> if &ldquo;Remember on this device&rdquo; is checked) and sent directly from your browser to Google—never stored on our servers.
+                    This policy is designed to align with applicable privacy principles, including India&apos;s Digital Personal Data Protection Act, 2023. You can clear local data anytime in your browser. For data-rights or deletion requests regarding server-side records, contact{' '}
+                    <a
+                      href="mailto:pragadishwar5207@gmail.com"
+                      className="text-violet-400 hover:text-violet-300 underline"
+                    >
+                      pragadishwar5207@gmail.com
+                    </a>
+                    .
                   </p>
                 </div>
               </div>
@@ -113,13 +142,16 @@ export default function LegalModal({ isOpen, initialTab = 'privacy', onClose }) 
               <h3 className="text-base font-semibold text-zinc-100">Terms &amp; Conditions</h3>
               <ul className="space-y-2.5 list-disc pl-5 text-zinc-300">
                 <li>
-                  Study-Lens Pro is provided for <strong className="text-zinc-100">educational use only</strong> on an &ldquo;as is&rdquo; basis using free-tier infrastructure (Vercel, Upstash, Google Gemini), so uptime and response speed may vary.
+                  <strong className="text-zinc-100">Acceptable Use:</strong> Study-Lens Pro is provided for lawful educational and study use. You retain ownership of your notes and study content; app code and design belong to Pragadishwar (<code className="text-zinc-200">pragadish5207</code>).
                 </li>
                 <li>
-                  Built-in <strong className="text-zinc-100">Fast Mode (Online Mode)</strong> is capped at <strong className="text-zinc-100">20 requests/hour (Guest)</strong> and <strong className="text-zinc-100">50 requests/hour (Signed-in Google user)</strong>. Once reached, you can switch to <strong className="text-zinc-100">Offline Mode (Privacy Mode)</strong> or add your own BYOK key.
+                  <strong className="text-zinc-100">Access Tiers &amp; Hourly Rate Limits:</strong> Built-in <strong className="text-zinc-100">Fast Mode (Online Mode)</strong> is limited to <strong className="text-zinc-100">20 requests/hour (Guest)</strong> and <strong className="text-zinc-100">50 requests/hour (Signed-in via Google)</strong>. Accounts allowlisted via <code className="text-zinc-200">ADMIN_EMAILS</code> have unlimited server access. <strong className="text-zinc-100">BYOK</strong> keys and <strong className="text-zinc-100">Offline Mode (Privacy Mode)</strong> are not capped by our server quota.
                 </li>
                 <li>
-                  Study-Lens Pro&apos;s code and design belong to <strong className="text-zinc-100">Pragadishwar (pragadish5207)</strong>. You retain full ownership of your notes and study content.
+                  <strong className="text-zinc-100">Suspension &amp; Abuse Prevention:</strong> We reserve the right to throttle, suspend, or block access to the shared Fast Mode backend to prevent abuse or protect infrastructure stability.
+                </li>
+                <li>
+                  <strong className="text-zinc-100">Changes &amp; Availability:</strong> We may modify features, limits, or AI models at any time. Because Study-Lens Pro runs on cloud and third-party AI APIs (Vercel, Upstash, Google Gemini), temporary upstream issues (such as HTTP 503 or high demand) may occur and uninterrupted uptime is not guaranteed.
                 </li>
               </ul>
             </div>
@@ -129,20 +161,16 @@ export default function LegalModal({ isOpen, initialTab = 'privacy', onClose }) 
             <div className="space-y-4">
               <h3 className="text-base font-semibold text-zinc-100">Usage Rules &amp; Violations</h3>
               <ul className="space-y-2.5 list-disc pl-5 text-zinc-300">
-                <li>
-                  Do not spam, automate, or attempt to bypass the 50/day <strong className="text-zinc-100">Fast Mode (Online Mode)</strong> rate limit.
-                </li>
-                <li>
-                  Do not enter sensitive personal data (passwords, bank details, government IDs) into <strong className="text-zinc-100">Fast Mode (Online Mode)</strong>.
-                </li>
-                <li>
-                  Keep usage lawful and focused on studying and research.
-                </li>
+                <li>No automated scraping, bot traffic, or spamming of <code className="text-zinc-200">/api/fast-chat</code>.</li>
+                <li>No rate-limit circumvention or attempts to bypass the 20/hr (Guest) or 50/hr (Signed-in) Fast Mode limits.</li>
+                <li>No prompt injection, credential harvesting, or attempts to abuse server/API resources.</li>
+                <li>No cheating on proctored exams, assessments, or restricted academic evaluations.</li>
+                <li>No unlawful, harmful, or sensitive personal data (passwords, bank details, government IDs) submitted to Fast Mode (Online Mode).</li>
               </ul>
               <div className="p-3.5 rounded-xl bg-amber-950/25 border border-amber-500/30 text-amber-200">
-                <p className="font-semibold mb-1">Violations</p>
+                <p className="font-semibold mb-1">Enforcement</p>
                 <p className="text-amber-200/85">
-                  Repeated abuse or bypass attempts may result in temporary or permanent blocking of the anonymous ID/IP from the built-in Fast Mode backend. Offline Mode (Privacy Mode) and BYOK remain unaffected.
+                  Violations may result in temporary throttling, session/token revocation, or access blocks from the shared Fast Mode backend. Offline Mode (Privacy Mode) and user-supplied BYOK keys remain unaffected.
                 </p>
               </div>
             </div>
@@ -152,15 +180,15 @@ export default function LegalModal({ isOpen, initialTab = 'privacy', onClose }) 
             <div className="space-y-4">
               <h3 className="text-base font-semibold text-zinc-100">AI Disclaimer &amp; Contact</h3>
               <div className="p-3.5 rounded-xl bg-zinc-900/60 border border-zinc-800/80 space-y-2">
-                <p className="font-semibold text-zinc-100">AI Accuracy Disclaimer</p>
+                <p className="font-semibold text-zinc-100">AI Study Aid Disclaimer</p>
                 <p className="text-zinc-400">
-                  AI-generated answers, formulas, and practice questions can occasionally contain errors. Always verify important facts, calculations, and definitions against official textbooks or syllabi before exams.
+                  Study-Lens Pro is an AI study aid supporting Concept, Practice, Cheat Sheet, and Mock Exam modes. AI-generated outputs can contain inaccuracies, accounting/tax/legal errors, or hallucinations. Always verify important formulas, rules, and conclusions against official textbooks, ICAI/university syllabi, and qualified professionals before relying on them for exams or real-world decisions.
                 </p>
               </div>
               <div className="p-3.5 rounded-xl bg-zinc-900/60 border border-zinc-800/80 space-y-1.5">
-                <p className="font-semibold text-zinc-100">Contact</p>
+                <p className="font-semibold text-zinc-100">Operator / Admin Contact</p>
                 <p className="text-zinc-400">
-                  Questions, feedback, or issues? Reach out at:{' '}
+                  For support, privacy requests, or abuse reports, contact:{' '}
                   <a
                     href="mailto:pragadishwar5207@gmail.com"
                     className="text-violet-400 hover:text-violet-300 underline"
@@ -169,6 +197,9 @@ export default function LegalModal({ isOpen, initialTab = 'privacy', onClose }) 
                   </a>
                 </p>
               </div>
+              <p className="text-[11px] text-zinc-500 italic">
+                Note: This policy text is a product notice provided for transparency and does not constitute formal legal counsel.
+              </p>
             </div>
           )}
         </div>
