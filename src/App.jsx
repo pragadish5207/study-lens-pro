@@ -486,6 +486,17 @@ export default function App() {
             onSwitchFast={() => setAiMode('online')}
             onSwitchOffline={() => setAiMode('offline')}
             onOpenSettings={() => setIsSettingsOpen(true)}
+            quotaLabel={
+              aiMode === 'offline'
+                ? 'Offline Mode'
+                : hasByok
+                ? 'BYOK: Unlimited'
+                : isUnlimitedTier
+                ? 'Admin: Unlimited'
+                : googleAuth
+                ? `Signed in: ${serverUsage.used}/${serverUsage.limit || 50}/hr`
+                : `Guest: ${serverUsage.used}/${serverUsage.limit || 20}/hr`
+            }
           />
         </main>
       </div>

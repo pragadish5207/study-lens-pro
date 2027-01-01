@@ -11,6 +11,8 @@ import {
   MessageSquare,
   FileText,
   ChevronDown,
+  Copy,
+  Check,
 } from 'lucide-react';
 import { getNextWelcomeMessage } from '../utils/welcomeMessages';
 
@@ -155,13 +157,25 @@ export default function TutorChatPanel({
   onSwitchFast,
   onSwitchOffline,
   onOpenSettings,
+  quotaLabel = '',
 }) {
   const [input, setInput] = useState('');
   const [isModeMenuOpen, setIsModeMenuOpen] = useState(false);
+  const [copiedMsgId, setCopiedMsgId] = useState(null);
   const [welcome] = useState(() => getNextWelcomeMessage());
   const endRef = useRef(null);
   const fileInputRef = useRef(null);
   const menuRef = useRef(null);
+
+  const handleCopyMessage = async (id, text) => {
+    try {
+      await navigator.clipboard.writeText(formatFormulaText(text || ''));
+      setCopiedMsgId(id);
+      setTimeout(() => setCopiedMsgId((prev) => (prev === id ? null : prev)), 1500);
+    } catch {
+      // Ignore clipboard errors
+    }
+  };
 
   const hasUserMessages = messages.some((m) => m.role === 'user');
 
@@ -426,14 +440,27 @@ export default function TutorChatPanel({
   return (
     <div className="flex flex-col h-full">
       {/* Subtle Top Action Bar */}
-      <div className="px-6 py-2 border-b border-zinc-800/60 flex items-center justify-end text-xs">
+      <div className="px-6 py-2 border-b border-zinc-800/60 flex items-center justify-between gap-2 text-xs">
+        {quotaLabel ? (
+          <span
+            className={`px-2 py-0.5 rounded-full border text-[11px] font-medium ${
+              isLight
+                ? 'bg-zinc-100 border-zinc-300 text-zinc-700'
+                : 'bg-zinc-900 border-zinc-800 text-zinc-300'
+            }`}
+          >
+            {quotaLabel}
+          </span>
+        ) : (
+          <span />
+        )}
         <button
           type="button"
           onClick={onClearChat}
-          className="inline-flex items-center gap-1 text-zinc-500 hover:text-zinc-200 cursor-pointer"
+          className="inline-flex items-center gap-1 text-zinc-400 hover:text-zinc-100 cursor-pointer"
         >
           <Trash2 className="w-3 h-3" />
-          New Chat
+          New Chat / Clear Topic
         </button>
       </div>
 
@@ -443,6 +470,7 @@ export default function TutorChatPanel({
           .filter((m) => m.role === 'user' || !m.id.startsWith('msg-welcome-'))
           .map((msg) => {
             const isUser = msg.role === 'user';
+            const isCopied = copiedMsgId === msg.id;
             return (
               <div
                 key={msg.id}
@@ -468,15 +496,34 @@ export default function TutorChatPanel({
                   ) : (
                     <>
                       <MarkdownMessage text={msg.text} />
-                      {msg.isError && msg.retryPrompt && (
+                      <div className="mt-2.5 pt-2 border-t border-zinc-800/50 flex items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => onSendMessage(msg.retryPrompt)}
-                          className="mt-2.5 px-3 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-xs font-medium cursor-pointer"
+                          onClick={() => handleCopyMessage(msg.id, msg.text)}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-zinc-900/80 hover:bg-zinc-800 border border-zinc-800 text-[11px] text-zinc-400 hover:text-zinc-200 cursor-pointer"
                         >
-                          Retry
+                          {isCopied ? (
+                            <>
+                              <Check className="w-3 h-3 text-emerald-400" />
+                              Copied
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3 h-3" />
+                              Copy
+                            </>
+                          )}
                         </button>
-                      )}
+                        {msg.isError && msg.retryPrompt && (
+                          <button
+                            type="button"
+                            onClick={() => onSendMessage(msg.retryPrompt)}
+                            className="px-2.5 py-0.5 rounded-md bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-[11px] font-medium cursor-pointer"
+                          >
+                            Retry
+                          </button>
+                        )}
+                      </div>
                     </>
                   )}
                 </div>

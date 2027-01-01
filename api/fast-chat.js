@@ -228,11 +228,22 @@ export default async function handler(req, res) {
       ? `${sharedRule.trim()}\n\n${baseDirective}\n\n${incomingSystem}`
       : baseDirective;
 
-    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const primaryModel = 'gemini-3.5-flash-lite';
+    const fallbackModel = process.env.GEMINI_FALLBACK_MODEL || 'gemini-2.5-flash-lite';
     const payload = JSON.stringify({
       ...(systemMsg ? { systemInstruction: { parts: [{ text: systemMsg }] } } : {}),
       contents,
     });
+
+    const callModel = (model) =>
+      fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: payload,
+        }
+      );
 
     let geminiRes = null;
     const delays = [0, 500, 1200];
@@ -240,12 +251,12 @@ export default async function handler(req, res) {
       if (delays[attempt] > 0) {
         await new Promise((r) => setTimeout(r, delays[attempt]));
       }
-      geminiRes = await fetch(geminiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: payload,
-      });
+      geminiRes = await callModel(primaryModel);
       if (geminiRes.status !== 503) break;
+    }
+
+    if (geminiRes.status === 503 && fallbackModel && fallbackModel !== primaryModel) {
+      geminiRes = await callModel(fallbackModel);
     }
 
     if (!geminiRes.ok) {
