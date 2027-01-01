@@ -22,8 +22,32 @@ const MODE_OPTIONS = [
   { id: 'exam', label: 'Mock Exam', icon: GraduationCap },
 ];
 
+function formatFormulaText(raw) {
+  let out = raw || '';
+  // Unwrap \text{...}, \mathrm{...}, \textbf{...}
+  out = out.replace(/\\(?:text|mathrm|textbf)\{([^{}]*)\}/g, '$1');
+  // Convert \frac{a}{b} -> a / b (run twice for simple nested text)
+  out = out.replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, '($1) / ($2)');
+  out = out.replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, '($1) / ($2)');
+  // Common math commands
+  out = out
+    .replace(/\\times/g, '×')
+    .replace(/\\div/g, '÷')
+    .replace(/\\cdot/g, '·')
+    .replace(/\\approx/g, '≈')
+    .replace(/\\neq/g, '≠')
+    .replace(/\\leq/g, '≤')
+    .replace(/\\geq/g, '≥')
+    .replace(/\\sqrt\{([^{}]*)\}/g, '√($1)');
+  // Strip wrapping $$...$$ and $...$ math delimiters
+  out = out.replace(/\$\$([^$]+)\$\$/g, '$1');
+  out = out.replace(/\$([^$]+)\$/g, '$1');
+  return out;
+}
+
 function renderInlineMarkdown(text) {
-  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g);
+  const cleaned = formatFormulaText(text);
+  const parts = cleaned.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g);
   return parts.map((part, idx) => {
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
       return (
@@ -54,13 +78,41 @@ function renderInlineMarkdown(text) {
 }
 
 function MarkdownMessage({ text }) {
-  const lines = (text || '').split('\n');
+  const lines = formatFormulaText(text || '').split('\n');
   return (
     <div className="space-y-1.5">
       {lines.map((line, i) => {
         const trimmed = line.trim();
         if (!trimmed) return <div key={i} className="h-1" />;
         if (trimmed === '---') return <hr key={i} className="border-zinc-800/80 my-2" />;
+        if (trimmed.startsWith('#### ')) {
+          return (
+            <h4 key={i} className="text-xs font-semibold uppercase tracking-wide text-violet-300 pt-2">
+              {renderInlineMarkdown(trimmed.slice(5))}
+            </h4>
+          );
+        }
+        if (trimmed.startsWith('### ')) {
+          return (
+            <h3 key={i} className="text-sm font-semibold text-zinc-100 pt-2.5">
+              {renderInlineMarkdown(trimmed.slice(4))}
+            </h3>
+          );
+        }
+        if (trimmed.startsWith('## ')) {
+          return (
+            <h2 key={i} className="text-base font-bold text-zinc-100 pt-3">
+              {renderInlineMarkdown(trimmed.slice(3))}
+            </h2>
+          );
+        }
+        if (trimmed.startsWith('# ')) {
+          return (
+            <h1 key={i} className="text-lg font-bold text-zinc-100 pt-3">
+              {renderInlineMarkdown(trimmed.slice(2))}
+            </h1>
+          );
+        }
         if (trimmed.startsWith('> ')) {
           return (
             <blockquote

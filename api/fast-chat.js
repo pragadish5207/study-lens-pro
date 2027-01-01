@@ -223,7 +223,10 @@ export default async function handler(req, res) {
     };
 
     const incomingSystem = messages.find((m) => m.role === 'system')?.content;
-    const systemMsg = incomingSystem || modeDirectives[mode] || sharedRule.trim();
+    const baseDirective = modeDirectives[mode] || sharedRule.trim();
+    const systemMsg = incomingSystem
+      ? `${sharedRule.trim()}\n\n${baseDirective}\n\n${incomingSystem}`
+      : baseDirective;
 
     const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
     const payload = JSON.stringify({
