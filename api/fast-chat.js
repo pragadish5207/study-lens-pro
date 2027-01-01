@@ -207,29 +207,43 @@ export default async function handler(req, res) {
         parts: [{ text: String(m.content || '') }],
       }));
 
+    const sharedRule =
+      ' Always switch immediately to any new topic named in the student message. Format formulas in clean Markdown/Unicode (no raw LaTeX dollar-sign syntax).';
+
     const modeDirectives = {
       concept:
-        'Concept Mode: Teach ONE topic at a time like a fresher, explain definitions/formulas clearly with INR ₹ examples where relevant, end with ONE quick check question, and wait for "Next" or "Next topic".',
+        'Concept Mode: Teach ONE topic at a time like a fresher, explain definitions/formulas clearly with INR ₹ examples where relevant, end with ONE quick check question, and wait for "Next" or "Next topic".' +
+        sharedRule,
       practice:
-        'Practice Mode: Serve ONE question at a time (Easy -> Medium -> Hard for practical, Very Hard for theory). Never reveal the answer early; grade attempts and explain mistakes step by step.',
+        'Practice Mode: Serve ONE question at a time (Easy -> Medium -> Hard for practical, Very Hard for theory). Never reveal the answer early; grade attempts and explain mistakes step by step.' +
+        sharedRule,
       cheat:
-        'Cheat Mode (Exam Survival): Deliver concise high-yield cheat sheets only—key formulas, shortcut rules, common exam traps, and high-weight scoring steps. No fluff.',
+        'Cheat Mode (Exam Survival): Deliver concise high-yield cheat sheets only—key formulas, shortcut rules, common exam traps, and high-weight scoring steps. No fluff.' +
+        sharedRule,
     };
 
     const incomingSystem = messages.find((m) => m.role === 'system')?.content;
-    const systemMsg = incomingSystem || modeDirectives[mode] || '';
+    const systemMsg = incomingSystem || modeDirectives[mode] || sharedRule.trim();
 
-    const geminiRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
+    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const payload = JSON.stringify({
+      ...(systemMsg ? { systemInstruction: { parts: [{ text: systemMsg }] } } : {}),
+      contents,
+    });
+
+    let geminiRes = null;
+    const delays = [0, 500, 1200];
+    for (let attempt = 0; attempt < delays.length; attempt++) {
+      if (delays[attempt] > 0) {
+        await new Promise((r) => setTimeout(r, delays[attempt]));
+      }
+      geminiRes = await fetch(geminiUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...(systemMsg ? { systemInstruction: { parts: [{ text: systemMsg }] } } : {}),
-          contents,
-        }),
-      }
-    );
+        body: payload,
+      });
+      if (geminiRes.status !== 503) break;
+    }
 
     if (!geminiRes.ok) {
       const errText = await geminiRes.text();

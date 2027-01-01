@@ -77,15 +77,12 @@ function normalizeModeKey(mode) {
   return mode || 'tutor';
 }
 
-export async function callFastOnlineChat({ messages, activeTopic, customNotes, activeMode = 'tutor' }) {
+export async function callFastOnlineChat({ messages, customNotes, activeMode = 'tutor' }) {
   const { apiKey } = getByokConfig();
   const modeKey = normalizeModeKey(activeMode);
 
   const systemPrompt = [
     getModePrompt(modeKey),
-    activeTopic
-      ? `Active Topic: ${activeTopic.title} (${activeTopic.subject}). Summary: ${activeTopic.summary}`
-      : '',
     customNotes?.length
       ? `User Notes: ${customNotes
           .slice(0, 3)

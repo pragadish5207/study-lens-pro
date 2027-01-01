@@ -251,13 +251,17 @@ export default function App() {
           ]);
           return;
         }
-        const fallback = generateTutorReply(text, activeTopic, notes);
         updateCurrentSessionMessages((prev) => [
           ...prev,
           {
             id: `msg-a-${Date.now()}`,
             role: 'assistant',
-            text: `**Fast Mode (Online Mode) unavailable** (${err?.message || 'endpoint not configured'}).\n\n---\n${fallback.text}`,
+            text:
+              err?.status === 503
+                ? '**Gemini is temporarily busy (503).** Please try again in a moment.'
+                : `**Fast Mode (Online Mode) unavailable** (${err?.message || 'endpoint error'}). Please retry.`,
+            isError: true,
+            retryPrompt: text,
           },
         ]);
       }
@@ -273,7 +277,13 @@ export default function App() {
 
       try {
         const modeKey = activeMode === 'drills' ? 'practice' : activeMode === 'cheatsheet' ? 'cheat' : activeMode;
-        const systemPrompt = `${getModePrompt(modeKey)}\n\nActive topic: ${activeTopic.title} (${activeTopic.subject}). Summary: ${activeTopic.summary}`;
+        const notesContext = notes?.length
+          ? `\n\nUser Notes: ${notes
+              .slice(0, 3)
+              .map((n) => `${n.title}: ${n.content}`)
+              .join(' | ')}`
+          : '';
+        const systemPrompt = `${getModePrompt(modeKey)}${notesContext}`;
         const stream = await engineRef.current.chat.completions.create({
           messages: [
             { role: 'system', content: systemPrompt },
@@ -291,9 +301,17 @@ export default function App() {
           );
         }
       } catch {
-        const fallback = generateTutorReply(text, activeTopic, notes);
         updateCurrentSessionMessages((prev) =>
-          prev.map((m) => (m.id === assistantId ? { ...m, text: fallback.text } : m))
+          prev.map((m) =>
+            m.id === assistantId
+              ? {
+                  ...m,
+                  text: '**Offline model error.** Please retry your question.',
+                  isError: true,
+                  retryPrompt: text,
+                }
+              : m
+          )
         );
       }
       return;

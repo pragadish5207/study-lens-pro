@@ -406,13 +406,26 @@ export default function TutorChatPanel({
                   className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                     isUser
                       ? 'bg-violet-600/90 text-white'
+                      : msg.isError
+                      ? 'bg-amber-950/30 border border-amber-500/30 text-amber-200'
                       : 'bg-zinc-900/40 border border-zinc-800/60 text-zinc-200'
                   }`}
                 >
                   {isUser ? (
                     <p className="whitespace-pre-wrap">{msg.text}</p>
                   ) : (
-                    <MarkdownMessage text={msg.text} />
+                    <>
+                      <MarkdownMessage text={msg.text} />
+                      {msg.isError && msg.retryPrompt && (
+                        <button
+                          type="button"
+                          onClick={() => onSendMessage(msg.retryPrompt)}
+                          className="mt-2.5 px-3 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-xs font-medium cursor-pointer"
+                        >
+                          Retry
+                        </button>
+                      )}
+                    </>
                   )}
                 </div>
 
