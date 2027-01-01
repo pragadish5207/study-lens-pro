@@ -408,6 +408,35 @@ export default function TutorChatPanel({
       >
         Study-Lens Pro is AI and can make mistakes. Double-check important formulas and facts.
       </p>
+      <p className="text-center text-[11px] text-zinc-500">
+        Built by{' '}
+        <a
+          href="https://github.com/pragadish5207"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-zinc-400 hover:text-violet-400 underline underline-offset-2 transition-colors"
+        >
+          Pragadishwar (pragadish5207)
+        </a>
+        {' · '}
+        <a
+          href="https://legal-lens-dun.vercel.app/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-zinc-400 hover:text-violet-400 underline underline-offset-2 transition-colors"
+        >
+          Legal-Lens Pro
+        </a>
+        {' · '}
+        <a
+          href="https://pragadish5207.github.io/zero-to-seo/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-zinc-400 hover:text-violet-400 underline underline-offset-2 transition-colors"
+        >
+          Zero to SEO
+        </a>
+      </p>
     </div>
   );
 
