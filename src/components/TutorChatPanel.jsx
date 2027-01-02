@@ -408,35 +408,52 @@ export default function TutorChatPanel({
       >
         Study-Lens Pro is AI and can make mistakes. Double-check important formulas and facts.
       </p>
-      <p className="text-center text-[11px] text-zinc-500">
-        Built by{' '}
-        <a
-          href="https://github.com/pragadish5207"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-zinc-400 hover:text-violet-400 underline underline-offset-2 transition-colors"
-        >
-          Pragadishwar (pragadish5207)
-        </a>
-        {' · '}More Projects:{' '}
-        <a
-          href="https://legal-lens-dun.vercel.app/"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-zinc-400 hover:text-violet-400 underline underline-offset-2 transition-colors"
-        >
-          Legal-Lens Pro
-        </a>
-        {' · '}
-        <a
-          href="https://pragadish5207.github.io/zero-to-seo/"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-zinc-400 hover:text-violet-400 underline underline-offset-2 transition-colors"
-        >
-          Zero to SEO
-        </a>
-      </p>
+      <div className="text-center space-y-1">
+        <p className="text-[11px] text-zinc-400">
+          © 2027{' '}
+          <span
+            style={{
+              fontWeight: 700,
+              background: 'linear-gradient(90deg, #00f5ff, #38bdf8, #a855f7)',
+              WebkitBackgroundClip: 'text',
+              WebkitTextFillColor: 'transparent',
+              backgroundClip: 'text',
+            }}
+          >
+            Pragadishwar
+          </span>{' '}
+          — Privacy-First AI Study Companion
+        </p>
+        <p className="text-[11px] text-zinc-500">
+          More Projects:{' '}
+          <a
+            href="https://legal-lens-dun.vercel.app/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-zinc-400 hover:text-violet-400 underline underline-offset-2 transition-colors"
+          >
+            Legal-Lens Pro
+          </a>
+          {' · '}
+          <a
+            href="https://pragadish5207.github.io/zero-to-seo/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-zinc-400 hover:text-violet-400 underline underline-offset-2 transition-colors"
+          >
+            Zero to SEO
+          </a>
+          {' · '}
+          <a
+            href="https://github.com/pragadish5207"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-zinc-400 hover:text-violet-400 underline underline-offset-2 transition-colors"
+          >
+            GitHub
+          </a>
+        </p>
+      </div>
     </div>
   );
 
