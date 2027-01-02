@@ -418,7 +418,7 @@ export default function TutorChatPanel({
         >
           Pragadishwar (pragadish5207)
         </a>
-        {' · '}
+        {' · '}More Projects:{' '}
         <a
           href="https://legal-lens-dun.vercel.app/"
           target="_blank"
